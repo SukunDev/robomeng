@@ -571,7 +571,10 @@ impl Layar {
                 self.pengingat.push(SystemTime::now() + lama);
                 pet.mencatat();
             }
-            Perintah::BatalIngatkan => self.pengingat.clear(),
+            Perintah::BatalIngatkan => {
+                self.pengingat.clear();
+                pet.batal_lapor(Laporan::Pengingat);
+            }
             Perintah::Info => self.tunjukkan_info(),
         }
     }

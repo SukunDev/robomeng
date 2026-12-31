@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use super::Pet;
+use super::{Keadaan, Pet};
 
 pub(super) const FILE_DATANG: &[&str] = &["file-mangap", "file-tangkap", "file-endus"];
 pub(super) const FILE_BATAL: &[&str] = &["tutup-lesu", "sedih", "kesal-buang-muka"];
@@ -25,7 +25,7 @@ pub(super) enum Makan {
 
 impl Pet {
     pub fn file_datang(&mut self) {
-        if self.bisa_bereaksi() {
+        if self.bisa_bereaksi() || matches!(self.keadaan, Keadaan::Info(_)) {
             self.bereaksi(FILE_DATANG, 0);
             self.makan = Some(Makan::Menunggu);
         }
@@ -81,7 +81,7 @@ impl Pet {
 mod tests {
     use super::*;
     use crate::{
-        pet::{Keadaan, Laporan, POTONGAN, Suasana},
+        pet::{Laporan, POTONGAN, Suasana},
         sprite::Karakter,
     };
 
@@ -122,8 +122,11 @@ mod tests {
         p.maju(Duration::from_secs(4));
         assert_eq!(p.makan, None);
 
+        // Juga selagi mukanya menampilkan jam.
         let mut p = pet();
+        p.tunjukkan_info(9, 0);
         p.file_datang();
+        assert!(FILE_DATANG.contains(&ekspresi(&p)));
         p.file_pergi();
         assert!(FILE_BATAL.contains(&ekspresi(&p)));
         p.file_dilepas();

@@ -73,7 +73,7 @@ impl Pet {
         self.laporan.push(l);
     }
 
-    pub(super) fn batal_lapor(&mut self, l: Laporan) {
+    pub fn batal_lapor(&mut self, l: Laporan) {
         self.laporan.retain(|a| *a != l);
     }
 

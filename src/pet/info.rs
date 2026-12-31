@@ -75,7 +75,10 @@ impl Pet {
         self.urutan_info = if sedang { self.urutan_info + 1 } else { 0 };
         let info = pilihan[self.urutan_info % pilihan.len()];
         let nama = self.pilih(SAAT_INFO);
-        if !self.karakter.punya(nama) || !SAAT_INFO.contains(&nama) {
+        // Karakter kecil tidak punya tempat untuk angkanya.
+        let muat = self.karakter.lebar as usize >= MUKA.0 + MUKA.2
+            && self.karakter.tinggi as usize >= MUKA.1 + 10;
+        if !muat || !self.karakter.punya(nama) || !SAAT_INFO.contains(&nama) {
             return;
         }
         self.layar_info = self.gambar_info(nama, info, (jam, menit));
@@ -95,8 +98,9 @@ impl Pet {
         let lukis = |f: &Frame| {
             let mut piksel = f.piksel.clone();
             let mut titik = |x: usize, y: usize, warna: [u8; 4]| {
-                if let Some(p) = piksel.get_mut((y * lebar_sprite + x) * 4..) {
-                    p[..4].copy_from_slice(&warna);
+                let i = (y * lebar_sprite + x) * 4;
+                if let Some(p) = piksel.get_mut(i..i + 4) {
+                    p.copy_from_slice(&warna);
                 }
             };
             let mut x = kiri + lebar.saturating_sub(panjang) / 2;
@@ -165,6 +169,14 @@ mod tests {
                 "###.###...###..#..",
             ]
         );
+    }
+
+    #[test]
+    fn karakter_kecil_tidak_menampilkan_angka() {
+        let mut p = pet();
+        (p.karakter.lebar, p.karakter.tinggi) = (16, 16);
+        p.tunjukkan_info(21, 7);
+        assert_eq!(p.keadaan, Keadaan::Diam);
     }
 
     #[test]

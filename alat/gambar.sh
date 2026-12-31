@@ -6,10 +6,11 @@
 #
 # Butuh aseprite, jq, dan ImageMagick. Tidak membuka jendela.
 set -euo pipefail
+skrip=$(realpath "$1")
 cd "$(dirname "$0")/.."
 aset=assets/karakter/robot-kucing
 hasil=$(mktemp -d)
-{ cat alat/pustaka.lua "$1"; echo 'selesai()'; } > "$hasil/skrip.lua"
+{ cat alat/pustaka.lua "$skrip"; echo 'selesai()'; } > "$hasil/skrip.lua"
 aseprite -b --script-param f="$PWD/$aset/sumber.aseprite" \
   --script-param o="$hasil/sumber.aseprite" --script "$hasil/skrip.lua"
 [ -f "$hasil/sumber.aseprite" ] || { echo "skrip gagal" >&2; exit 1; }
