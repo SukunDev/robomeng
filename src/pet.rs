@@ -56,6 +56,8 @@ const POTONGAN: Duration = Duration::from_millis(8);
 const LAMA_DIAM_MS: RangeInclusive<u64> = 3_000..=9_000;
 /// Selama ada suasana, misalnya kepanasan, pet tidak lama-lama diam biasa.
 const LAMA_DIAM_SUASANA_MS: RangeInclusive<u64> = 500..=1_800;
+/// Ada kabar yang menunggu disampaikan.
+const LAMA_DIAM_KABAR_MS: RangeInclusive<u64> = 200..=500;
 const LAMA_EKSPRESI_MS: RangeInclusive<u64> = 1_800..=3_400;
 /// Pengguna yang pergi selama ini disambut saat kembali.
 const LAMA_PERGI: Duration = Duration::from_secs(20 * 60);
@@ -405,6 +407,8 @@ pub struct Pet {
     aksesori_baru: Option<Aksesori>,
     /// Jam terakhir pengguna diingatkan untuk tidur.
     jam_diingatkan: Option<i8>,
+    /// Hitung mundur tahun ini sudah diminta.
+    sudah_menghitung: bool,
     waktu_setempat: Waktu,
     /// Suasana yang memang sedang terjadi, terlepas dari yang dicoba pengguna.
     nyata: Vec<Suasana>,
@@ -493,6 +497,7 @@ impl Pet {
             warna_baru: None,
             aksesori_baru: None,
             jam_diingatkan: None,
+            sudah_menghitung: false,
             waktu_setempat: Waktu::default(),
             nyata: Vec::new(),
             reaksi_tertunda: None,
@@ -1393,13 +1398,14 @@ impl Pet {
             self.ganti(Keadaan::Tidur(nama), LAMA_TIDUR);
             return;
         }
-        let lama = self
-            .acak
-            .lama(if self.suasana.iter().any(Suasana::mendesak) {
-                LAMA_DIAM_SUASANA_MS
-            } else {
-                LAMA_DIAM_MS
-            });
+        let rentang = if !self.laporan.is_empty() {
+            LAMA_DIAM_KABAR_MS
+        } else if self.suasana.iter().any(Suasana::mendesak) {
+            LAMA_DIAM_SUASANA_MS
+        } else {
+            LAMA_DIAM_MS
+        };
+        let lama = self.acak.lama(rentang);
         self.ganti(Keadaan::Diam, lama);
     }
 

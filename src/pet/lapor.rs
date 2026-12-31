@@ -61,6 +61,8 @@ pub(super) const SAAT_MENCATAT: &[&str] = &["catat-tulis", "catat-hormat", "cata
 
 /// Sisa detik saat pet dipanggil; muncul di depan jendela butuh sekitar 3 detik.
 pub(super) const MULAI_MENGHITUNG: i8 = 14;
+/// Kurang dari ini, pet tidak sempat menghitung.
+pub(super) const SISA_MINIMAL: i8 = 5;
 
 impl Pet {
     pub(super) fn menghitung_mundur(&self) -> bool {
@@ -136,6 +138,7 @@ mod tests {
     fn kabar_disampaikan_di_dekat_kursor_lalu_pulang() {
         for l in Laporan::SEMUA {
             let mut p = pet();
+            p.waktu_setempat.hitung_mundur = Some(10);
             p.kabari(l);
             let mut tampil = false;
             while p.keadaan != Keadaan::Diam {
@@ -217,6 +220,65 @@ mod tests {
         let pesta = Laporan::TahunBaru.animasi();
         assert!(matches!(p.keadaan, Keadaan::Mengganggu(n) if pesta.contains(&n)));
         assert!(p.di_depan() && p.laporan.is_empty());
+    }
+
+    /// Jalankan pergantian tahun dari `sisa` detik sebelumnya sampai 25 detik sesudahnya.
+    fn ganti_tahun(p: &mut Pet, sisa: i8) -> Option<i32> {
+        let mut pesta = None;
+        for t in -i32::from(sisa)..25 {
+            p.atur_waktu(crate::waktu::Waktu {
+                hitung_mundur: (t < 0).then_some(-t as i8),
+                tahun_baru: t >= 0,
+                pesta: true,
+                ..Default::default()
+            });
+            for _ in 0..125 {
+                p.maju(POTONGAN);
+                p.beri_tahu_tertutup(true);
+                assert!(
+                    t < 0 || !p.menghitung_mundur(),
+                    "berdiri dengan muka kosong"
+                );
+                let nama = Laporan::TahunBaru.animasi();
+                if t >= 0 && matches!(p.keadaan, Keadaan::Mengganggu(n) if nama.contains(&n)) {
+                    pesta.get_or_insert(t);
+                }
+            }
+        }
+        pesta
+    }
+
+    #[test]
+    fn pesta_tepat_waktu_walau_pet_sedang_sibuk() {
+        for benih in 1..13 {
+            for sisa in 1..=20 {
+                let mut p = Pet::dengan_benih(Karakter::bawaan().unwrap(), Duration::ZERO, benih);
+                p.atur_batas(400.0, 200.0);
+                match benih % 4 {
+                    0 => p.diklik(),
+                    1 => p.kabari(Laporan::Sukses),
+                    2 => p.coba(crate::pet::Coba::Ganggu),
+                    _ => {}
+                }
+                p.maju(Duration::from_millis(benih * 137 % 5_000));
+                let pesta = ganti_tahun(&mut p, sisa);
+                // Paling lama: pet baru saja mulai pulang dengan roket.
+                let batas = 14;
+                assert!(
+                    pesta.is_some_and(|t| t <= batas),
+                    "benih {benih}, sisa {sisa}: {pesta:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pesta_yang_terlewat_tidak_dirayakan_besoknya() {
+        let mut p = pet();
+        p.sembunyikan();
+        ganti_tahun(&mut p, 20);
+        p.atur_waktu(crate::waktu::Waktu::default());
+        assert!(p.laporan.is_empty());
     }
 
     #[test]

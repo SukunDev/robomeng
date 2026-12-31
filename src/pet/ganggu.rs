@@ -84,6 +84,17 @@ impl Pet {
 
     /// Pet sudah muncul di depan jendela.
     pub(super) fn mulai_mengganggu(&mut self, melapor: Option<Laporan>) {
+        // Kabar lebih penting daripada mengganggu.
+        let mut melapor = melapor.or_else(|| {
+            let ada = !self.laporan.is_empty();
+            ada.then(|| self.laporan.remove(0))
+        });
+        let terlambat = self.waktu_setempat.hitung_mundur.is_none();
+        if melapor == Some(Laporan::HitungMundur) && terlambat {
+            // Tahunnya sudah berganti selagi pet menuju ke sini; langsung berpesta.
+            self.batal_lapor(Laporan::TahunBaru);
+            melapor = Some(Laporan::TahunBaru);
+        }
         self.melapor = melapor;
         self.ditanggapi = false;
         self.sisa_main = match melapor {
@@ -121,6 +132,12 @@ impl Pet {
                 if self.sisa_main > 0 {
                     self.sisa_main -= 1;
                     self.ganggu_lagi();
+                    return;
+                }
+                if !self.laporan.is_empty() && !self.dunia.layar_penuh {
+                    // Masih ada kabar lain; sampaikan sekalian, tidak perlu pulang dulu.
+                    let l = self.laporan.remove(0);
+                    self.mulai_mengganggu(Some(l));
                     return;
                 }
                 if self.melapor.is_some() && !self.ditanggapi {

@@ -3,7 +3,10 @@
 
 use std::f64::consts::TAU;
 
-use super::{Keadaan, Laporan, Pet, lapor::MULAI_MENGHITUNG};
+use super::{
+    Keadaan, Laporan, Pet,
+    lapor::{MULAI_MENGHITUNG, SISA_MINIMAL},
+};
 use crate::{
     aplikasi::Kegiatan,
     pc::{Angka, Kondisi},
@@ -223,11 +226,21 @@ impl Pet {
                 self.sisa_main = Laporan::TahunBaru.babak();
                 self.ganggu_lagi();
             } else {
+                // Bila sedang di depan jendela, babak ini yang terakhir.
+                self.sisa_main = 0;
                 self.kabari(Laporan::TahunBaru);
             }
         }
+        if !w.tahun_baru && lalu.tahun_baru {
+            // Sudah lewat; jangan dirayakan besok pagi.
+            self.batal_lapor(Laporan::TahunBaru);
+        }
         if w.hitung_mundur != lalu.hitung_mundur {
-            if w.hitung_mundur == Some(MULAI_MENGHITUNG) {
+            let saatnya = |n| (SISA_MINIMAL..=MULAI_MENGHITUNG).contains(&n);
+            if w.hitung_mundur.is_none() {
+                self.sudah_menghitung = false;
+            } else if w.hitung_mundur.is_some_and(saatnya) && !self.sudah_menghitung {
+                self.sudah_menghitung = true;
                 self.kabari(Laporan::HitungMundur);
             }
             if self.menghitung_mundur() {
