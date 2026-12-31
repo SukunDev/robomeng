@@ -39,7 +39,7 @@ cargo run --release
 
 Prototipe. Belum bereaksi ke CPU, RAM, atau baterai.
 
-Baca [panduan lengkap](docs/panduan.md) dan [catatan konsep](docs/brainstorming.md).
+Baca [panduan lengkap](docs/panduan.md).
 
 ## Lisensi
 

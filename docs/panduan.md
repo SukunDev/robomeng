@@ -44,5 +44,3 @@ Yang dibaca hanya letak jendela, bar, dan workspace. Judul dan isi jendela tidak
 Satu karakter = satu folder berisi `sprite.png` dan `sprite.json` hasil ekspor spritesheet Aseprite, dengan tag animasi. Tag `idle` wajib ada. Tag `walk` digambar menghadap kanan; tanpa itu pet hanya diam. Tag `intip` diputar sekali di depan jendela, dan harus diawali serta diakhiri gambar yang nyaris kosong. Nama ekspresi ada di `src/pet.rs`; yang tidak tersedia diganti `idle`. Jalankan karakter lain dengan `--karakter <folder>`.
 
 Karakter bawaan ada di `assets/karakter/robot-kucing`; gambar yang bisa disunting adalah `sumber.aseprite`.
-
-Konsep dan keputusan: [brainstorming.md](brainstorming.md)
