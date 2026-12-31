@@ -1,0 +1,48 @@
+# robomeng
+
+Pet pixel art yang hidup di desktop Hyprland dan bereaksi ke kondisi PC. Ditulis dengan Rust.
+
+Status: prototipe. Robot kucing berjalan-jalan di tepi bawah layar, di atas wallpaper dan di belakang semua jendela, sambil berganti ekspresi. Sesekali ia muncul sebentar di depan jendela: mengintip, memanjat, turun dengan payung, atau keluar dari pintu atau portal. Belum bereaksi ke CPU, RAM, atau baterai.
+
+```sh
+cargo run --release               # hentikan dengan Ctrl+C
+cargo run --release -- --skala 3  # lebih kecil
+cargo run --release -- --intip 60  # mengintip rata-rata tiap 60 detik; 0 = tidak pernah
+cargo run --release -- --main 30   # bermain rata-rata tiap 30 detik
+cargo test
+```
+
+## Interaksi
+
+| Yang Anda lakukan | Reaksi pet |
+|---|---|
+| Klik | senang, tertawa, atau mengedip |
+| Klik beruntun 4 kali / 8 kali | kesal / pusing |
+| Usap dengan kursor | jatuh cinta |
+| Seret, atau tahan sebentar | terjepit di kepalanya, di mana pun ia dipegang; lalu bergelantungan, panik, kegirangan, ngambek, atau takut ketinggian, sambil terayun mengikuti arah |
+| Kocok ke kiri dan kanan | pusing |
+| Lepas atau lempar | jatuh, memantul, lalu mendarat |
+| Gerakkan kursor | matanya mengikuti (khusus Hyprland) |
+| Tidak menyentuh PC 3 menit (`--tidur <detik>`) | mengantuk, lalu tidur |
+| Kembali | bangun |
+
+Tiap reaksi punya paling sedikit 3 animasi yang dipilih acak.
+Pet tidak mengambil fokus keyboard. Hanya kotak pet yang menerima klik, dan hanya saat tidak tertutup jendela. Selama diseret dan jatuh, pet tampil di depan jendela. Bila dipegang selagi sebagian tertutup, ia menembus jendela mulai dari bagian yang dipegang. Setelah mendarat di atas jendela, ia pulang ke belakang dengan roket, pintu, portal, atau asap ninja. Selama muncul sendiri di depan, semua klik diteruskan ke jendela. Butuh compositor Wayland dengan layer-shell, seperti Hyprland atau Sway.
+
+## Bermain di desktop
+
+Khusus Hyprland. Rata-rata tiap 5 menit (`--main <detik>`, `0` = mati) pet bermain dengan yang ada di layar:
+
+- **Bar** di kiri atau kanan: mendorong, bersandar, mengetuk, atau memanjat, lalu bergelantungan, melambai, atau mengintip ke baliknya.
+- **Tepi atas jendela**: duduk bila ada ruang di atasnya, bergantung bila mepet ke tepi layar. Ia ikut terbawa bila jendelanya digeser, dan jatuh bila jendelanya hilang.
+- **Jendela dibuka atau ditutup**: bereaksi bila pet sedang terlihat.
+
+Yang dibaca hanya letak jendela, bar, dan workspace. Judul dan isi jendela tidak dipakai. Selama bermain, klik diteruskan ke jendela, dan pet tidak bermain saat ada aplikasi layar penuh.
+
+## Karakter
+
+Satu karakter = satu folder berisi `sprite.png` dan `sprite.json` hasil ekspor spritesheet Aseprite, dengan tag animasi. Tag `idle` wajib ada. Tag `walk` digambar menghadap kanan; tanpa itu pet hanya diam. Tag `intip` diputar sekali di depan jendela, dan harus diawali serta diakhiri gambar yang nyaris kosong. Nama ekspresi ada di `src/pet.rs`; yang tidak tersedia diganti `idle`. Jalankan karakter lain dengan `--karakter <folder>`.
+
+Karakter bawaan ada di `assets/karakter/robot-kucing`; gambar yang bisa disunting adalah `sumber.aseprite`.
+
+Konsep dan keputusan: [brainstorming.md](brainstorming.md)

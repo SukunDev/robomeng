@@ -1,0 +1,476 @@
+//! Bermain dengan bar dan jendela, dan bereaksi saat jendela dibuka atau ditutup.
+//!
+//! Semuanya terjadi di depan jendela. Pet datang dan pulang dengan cara pindah lapisan yang biasa.
+
+use std::time::Duration;
+
+use super::{Gerak, Keadaan, LAMA_MERUNDUK, Pegas, Pet, SAAT_JATUH, SELAMANYA};
+use crate::dunia::Dunia;
+
+const MUNCUL_DI_BAR: &[&str] = &["pintu-masuk", "portal-masuk", "asap-masuk"];
+pub(super) const MAIN_BAR: &[&str] = &["bar-dorong", "bar-sandar", "bar-ketuk", "bar-panjat"];
+pub(super) const DI_ATAS_BAR: &[&str] = &["bar-gelantung", "bar-lambai", "bar-ngintip"];
+pub(super) const TURUN_DARI_BAR: &[&str] = &["bar-merosot", "jatuh-terbang", "jatuh-panik"];
+pub(super) const GANTUNG: &[&str] = &[
+    "gantung-ayun",
+    "gantung-lepas-satu",
+    "gantung-lihat-bawah",
+    "gantung-santai",
+    "gantung-kelelawar",
+];
+pub(super) const DUDUK: &[&str] = &["duduk-ayun", "duduk-lambai", "duduk-ngemil"];
+pub(super) const SAAT_DIBUKA: &[&str] = &["buka-terlonjak", "buka-tepuk", "buka-selidik"];
+pub(super) const SAAT_DITUTUP: &[&str] = &["tutup-dadah", "tutup-cari", "tutup-lesu"];
+
+const LAJU_PANJAT: f64 = 34.0;
+const LAJU_MEROSOT: f64 = 150.0;
+const LAMA_TURUN: f64 = 0.75;
+/// Baris sprite yang menempel di tepi jendela, dari atas: tangan saat bergantung, pantat saat duduk.
+const BARIS_TANGAN: f64 = 2.0;
+const BARIS_DUDUK: f64 = 27.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Rencana {
+    Bar { kanan: bool },
+    Jendela(u64),
+}
+
+/// Jendela tempat pet bertumpu.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Pijakan {
+    id: u64,
+    gantung: bool,
+    /// Letak pet dari kiri jendela.
+    geser: f64,
+}
+
+impl Pet {
+    /// Keadaan jendela dan bar berubah.
+    pub fn perbarui_dunia(&mut self, dunia: Dunia) {
+        self.dunia = dunia;
+        let Some(p) = self.pijakan else {
+            return;
+        };
+        match self.dunia.cari(p.id).copied() {
+            Some(j) => {
+                // Jendelanya digeser: ikut terbawa.
+                self.x = (j.kiri + p.geser).clamp(0.0, self.batas);
+                if matches!(self.keadaan, Keadaan::Bertengger(_)) {
+                    self.naik = self.tinggi_pijakan(j.atas, p.gantung);
+                }
+            }
+            None => self.lepas_pijakan(0.0),
+        }
+    }
+
+    /// Apakah pet bertumpu di jendela, sehingga letaknya perlu diikuti terus.
+    pub fn bertumpu(&self) -> bool {
+        self.pijakan.is_some()
+    }
+
+    pub fn jendela_dibuka(&mut self) {
+        self.bereaksi_pada_jendela(SAAT_DIBUKA);
+    }
+
+    pub fn jendela_ditutup(&mut self) {
+        self.bereaksi_pada_jendela(SAAT_DITUTUP);
+    }
+
+    fn bereaksi_pada_jendela(&mut self, pilihan: &[&'static str]) {
+        let santai = matches!(
+            self.keadaan,
+            Keadaan::Diam | Keadaan::Ekspresi(_) | Keadaan::Jalan { .. }
+        );
+        if santai && !self.tertutup_di_sini() {
+            self.bereaksi(pilihan, 0);
+        }
+    }
+
+    fn tertutup_di_sini(&self) -> bool {
+        let sisi = (
+            f64::from(self.karakter.lebar),
+            f64::from(self.karakter.tinggi),
+        );
+        self.dunia.menutupi(self.x, self.naik, sisi)
+    }
+
+    /// Mulai bermain bila sudah waktunya dan ada yang bisa dimainkan.
+    pub(super) fn coba_bermain(&mut self) -> bool {
+        if self.jeda_main.is_zero() || !self.menuju_main.is_zero() || self.dunia.layar_penuh {
+            return false;
+        }
+        self.menuju_main = self.acak.sekitar(self.jeda_main);
+        let lebar = f64::from(self.karakter.lebar);
+        let mut pilihan = Vec::new();
+        if self.dunia.bar_kiri {
+            pilihan.push(Rencana::Bar { kanan: false });
+        }
+        if self.dunia.bar_kanan {
+            pilihan.push(Rencana::Bar { kanan: true });
+        }
+        let cukup = |j: &&crate::dunia::Jendela| {
+            j.lebar >= lebar * 1.5 && j.atas - j.bawah >= lebar && j.atas > lebar * 1.5
+        };
+        pilihan.extend(
+            self.dunia
+                .jendela
+                .iter()
+                .filter(cukup)
+                .map(|j| Rencana::Jendela(j.id)),
+        );
+        // Jangan memainkan hal yang sama dua kali berturut-turut bila ada yang lain.
+        if pilihan.len() > 1 {
+            pilihan.retain(|r| Some(*r) != self.rencana_terakhir);
+        }
+        if pilihan.is_empty() {
+            return false;
+        }
+        let rencana = pilihan[self.acak.antara(0, pilihan.len() as u64 - 1) as usize];
+        self.rencana_terakhir = Some(rencana);
+        let tujuan = match rencana {
+            Rencana::Bar { kanan: false } => 0.0,
+            Rencana::Bar { kanan: true } => self.batas,
+            Rencana::Jendela(id) => {
+                let Some(j) = self.dunia.cari(id).copied() else {
+                    return false;
+                };
+                let ruang = (j.lebar - lebar).max(0.0) as u64;
+                (j.kiri + self.acak.antara(0, ruang) as f64).clamp(0.0, self.batas)
+            }
+        };
+        if (tujuan - self.x).abs() > 1.0 {
+            self.hadap_kiri = tujuan < self.x;
+            self.ganti(Keadaan::Jalan { tujuan }, SELAMANYA);
+            self.rencana = Some(rencana);
+        } else {
+            self.x = tujuan;
+            self.rencana = Some(rencana);
+            self.tiba_di_tempat_main();
+        }
+        true
+    }
+
+    /// Sudah sampai di bawah tempat bermain; sekarang pindah ke depan.
+    pub(super) fn tiba_di_tempat_main(&mut self) {
+        match self.rencana {
+            Some(Rencana::Bar { .. }) if self.tertutup_di_sini() => {
+                let nama = self.pilih(MUNCUL_DI_BAR);
+                self.masuk(nama, true);
+            }
+            Some(Rencana::Bar { .. }) => self.mulai_bermain(),
+            Some(Rencana::Jendela(_)) => {
+                self.ganti(Keadaan::Merunduk("payung"), LAMA_MERUNDUK);
+            }
+            None => self.diam(),
+        }
+    }
+
+    /// Pet sudah di depan dan siap bermain.
+    pub(super) fn mulai_bermain(&mut self) {
+        match self.rencana.take() {
+            Some(Rencana::Bar { kanan }) => {
+                self.dinding_kanan = kanan;
+                self.ganti(
+                    Keadaan::MainBar("bar-dekati"),
+                    self.lama_utuh("bar-dekati", 0),
+                );
+            }
+            Some(Rencana::Jendela(id)) => self.turun_ke_jendela(id),
+            None => self.tampil(),
+        }
+    }
+
+    fn turun_ke_jendela(&mut self, id: u64) {
+        self.naik = self.di_luar_layar();
+        let Some(j) = self.dunia.cari(id).copied() else {
+            // Jendelanya keburu hilang.
+            self.ganti(Keadaan::Payung, SELAMANYA);
+            return;
+        };
+        let puncak = self.langit + f64::from(self.karakter.tinggi);
+        let gantung = j.atas + BARIS_DUDUK > puncak;
+        self.pijakan = Some(Pijakan {
+            id,
+            gantung,
+            geser: self.x - j.kiri,
+        });
+        self.condong = Pegas::default();
+        self.ganti(Keadaan::TurunKeTepi, Duration::from_secs_f64(LAMA_TURUN));
+    }
+
+    fn tinggi_pijakan(&self, tepi: f64, gantung: bool) -> f64 {
+        let baris = if gantung { BARIS_TANGAN } else { BARIS_DUDUK };
+        (tepi - f64::from(self.karakter.tinggi) + baris).clamp(0.0, self.langit)
+    }
+
+    pub(super) fn bergantung(&self) -> bool {
+        self.pijakan.is_some_and(|p| p.gantung)
+    }
+
+    /// Gerak yang berlangsung terus selama bermain.
+    pub(super) fn bergeser_bermain(&mut self, detik: f64) {
+        match self.keadaan {
+            Keadaan::Memanjat { tujuan } => {
+                // Naik per tarikan tangan, bukan dengan laju tetap.
+                let tarikan = 1.0 + 0.8 * (self.lama * std::f64::consts::TAU / 0.3).sin();
+                self.naik += LAJU_PANJAT * tarikan * detik;
+                if self.naik >= tujuan {
+                    self.sisa_main = 1 + self.acak.antara(0, 1) as u32;
+                    self.di_atas_bar();
+                }
+            }
+            Keadaan::Merosot => {
+                self.naik -= (self.lama * 260.0).min(LAJU_MEROSOT) * detik;
+                if self.naik <= 0.0 {
+                    self.naik = 0.0;
+                    self.ganti(
+                        Keadaan::MainBar("bar-sandar"),
+                        self.lama_utuh("bar-sandar", 0),
+                    );
+                    self.kenyal.laju = -4.0;
+                    self.sisa_main = 0;
+                }
+            }
+            Keadaan::TurunKeTepi => {
+                if let Some(j) = self.pijakan.and_then(|p| self.dunia.cari(p.id)).copied() {
+                    let tujuan = self.tinggi_pijakan(j.atas, self.bergantung());
+                    let t = (self.lama / LAMA_TURUN).min(1.0);
+                    self.naik = tujuan + (self.di_luar_layar() - tujuan) * (1.0 - t).powi(3);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Sebuah babak bermain selesai.
+    pub(super) fn lanjut_bermain(&mut self) {
+        match self.keadaan {
+            Keadaan::MainBar("bar-dekati") => {
+                let nama = self.pilih(MAIN_BAR);
+                if nama == "bar-panjat" {
+                    let atas = (self.langit * 0.75).max(1.0);
+                    let tujuan = self.acak.antara((atas * 0.4) as u64, atas as u64) as f64;
+                    self.ganti(Keadaan::Memanjat { tujuan }, SELAMANYA);
+                } else {
+                    self.sisa_main = 1;
+                    self.ganti(Keadaan::MainBar(nama), self.lama_utuh(nama, 2_200));
+                }
+            }
+            Keadaan::MainBar(_) if self.sisa_main > 0 => {
+                self.sisa_main -= 1;
+                let nama = self.pilih(&MAIN_BAR[..3]);
+                self.ganti(Keadaan::MainBar(nama), self.lama_utuh(nama, 1_600));
+            }
+            // Selesai di lantai: pulang, dengan animasi bila tertutup jendela.
+            Keadaan::MainBar(_) => {
+                self.menunggu_putusan = true;
+                self.sisa = SELAMANYA;
+            }
+            Keadaan::DiAtasBar(_) if self.sisa_main > 0 => {
+                self.sisa_main -= 1;
+                self.di_atas_bar();
+            }
+            Keadaan::DiAtasBar(_) => {
+                let nama = self.pilih(TURUN_DARI_BAR);
+                if nama == "bar-merosot" {
+                    self.ganti(Keadaan::Merosot, SELAMANYA);
+                } else {
+                    let arah = if self.dinding_kanan { -1.0 } else { 1.0 };
+                    self.lompat(nama, 190.0 * arah, 150.0);
+                }
+            }
+            Keadaan::TurunKeTepi => {
+                self.sisa_main = 1 + self.acak.antara(0, 1) as u32;
+                self.kenyal.laju = if self.bergantung() { 4.0 } else { -4.0 };
+                self.condong.laju = 40.0;
+                self.bertengger();
+            }
+            Keadaan::Bertengger(_) if self.sisa_main > 0 => {
+                self.sisa_main -= 1;
+                self.bertengger();
+            }
+            Keadaan::Bertengger(_) => {
+                let vx = self.acak.antara(0, 160) as f64 - 80.0;
+                self.lepas_pijakan(vx);
+            }
+            _ => {}
+        }
+    }
+
+    fn di_atas_bar(&mut self) {
+        let nama = self.pilih(DI_ATAS_BAR);
+        self.ganti(Keadaan::DiAtasBar(nama), self.lama_utuh(nama, 2_000));
+    }
+
+    fn bertengger(&mut self) {
+        let nama = self.pilih(if self.bergantung() { GANTUNG } else { DUDUK });
+        self.ganti(Keadaan::Bertengger(nama), self.lama_utuh(nama, 2_200));
+    }
+
+    fn lepas_pijakan(&mut self, vx: f64) {
+        self.pijakan = None;
+        let nama = self.pilih(SAAT_JATUH);
+        self.lompat(nama, vx, 0.0);
+    }
+
+    fn lompat(&mut self, nama: &'static str, vx: f64, vy: f64) {
+        self.condong = Pegas::default();
+        self.gerak = Gerak {
+            vx,
+            vy,
+            puncak: self.naik,
+            ..Gerak::default()
+        };
+        self.ganti(Keadaan::Jatuh(nama), SELAMANYA);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{dunia::Jendela, pet::POTONGAN, sprite::Karakter};
+
+    const LANGIT: f64 = 238.0;
+
+    fn jendela(id: u64, atas: f64) -> Jendela {
+        Jendela {
+            id,
+            kiri: 4.0,
+            lebar: 440.0,
+            atas,
+            bawah: 4.0,
+        }
+    }
+
+    fn pet(dunia: Dunia) -> Pet {
+        let mut p = Pet::dengan_benih(Karakter::bawaan().unwrap(), Duration::ZERO, 11);
+        p.atur_batas(429.0, LANGIT);
+        p.atur_jeda_main(Duration::from_secs(20));
+        p.perbarui_dunia(dunia);
+        p
+    }
+
+    /// Jalankan sampai `selesai`, sambil memastikan pet tidak hilang keluar layar.
+    fn sampai(p: &mut Pet, selesai: impl Fn(&Pet) -> bool) {
+        let mulai = p.waktu;
+        while !selesai(p) {
+            p.maju(POTONGAN);
+            if p.perlu_tahu_tertutup() {
+                p.beri_tahu_tertutup(true);
+            }
+            assert!((0.0..=p.batas).contains(&p.x()));
+            assert!(
+                p.waktu - mulai < Duration::from_secs(400),
+                "macet di {:?}",
+                p.keadaan
+            );
+        }
+    }
+
+    #[test]
+    fn bermain_dengan_bar_lalu_pulang() {
+        for kanan in [false, true] {
+            let mut p = pet(Dunia {
+                jendela: vec![],
+                bar_kiri: !kanan,
+                bar_kanan: kanan,
+                layar_penuh: false,
+            });
+            let (mut memanjat, mut di_lantai) = (false, false);
+            for _ in 0..12 {
+                sampai(&mut p, |p| {
+                    matches!(p.keadaan, Keadaan::MainBar("bar-dekati"))
+                });
+                assert_eq!(p.x(), if kanan { p.batas } else { 0.0 });
+                assert!(p.di_depan() && !p.bisa_disentuh(), "klik tetap tembus");
+                assert_eq!(p.gambar().1, kanan, "menghadap ke bar");
+                sampai(&mut p, |p| {
+                    !matches!(p.keadaan, Keadaan::MainBar("bar-dekati"))
+                });
+                memanjat |= matches!(p.keadaan, Keadaan::Memanjat { .. });
+                di_lantai |= matches!(p.keadaan, Keadaan::MainBar(_));
+                sampai(&mut p, |p| p.keadaan == Keadaan::Diam);
+                assert_eq!((p.naik(), p.di_depan()), (0.0, false));
+            }
+            assert!(memanjat && di_lantai);
+        }
+    }
+
+    #[test]
+    fn duduk_bila_ada_ruang_dan_bergantung_bila_mepet() {
+        for (atas, gantung) in [(150.0, false), (LANGIT + 28.0, true)] {
+            let mut p = pet(Dunia {
+                jendela: vec![jendela(7, atas)],
+                ..Dunia::default()
+            });
+            sampai(&mut p, |p| matches!(p.keadaan, Keadaan::Bertengger(_)));
+            p.maju(POTONGAN);
+            assert_eq!(p.bergantung(), gantung);
+            let baris = if gantung { BARIS_TANGAN } else { BARIS_DUDUK };
+            assert_eq!(p.naik() + 32.0 - baris, atas, "menempel di tepi atas");
+            sampai(&mut p, |p| matches!(p.keadaan, Keadaan::Jatuh(_)));
+            assert!(!p.bertumpu());
+            sampai(&mut p, |p| p.keadaan == Keadaan::Diam);
+        }
+    }
+
+    #[test]
+    fn jatuh_bila_jendela_hilang_dan_ikut_bila_digeser() {
+        let mut p = pet(Dunia {
+            jendela: vec![jendela(7, 150.0)],
+            ..Dunia::default()
+        });
+        sampai(&mut p, |p| matches!(p.keadaan, Keadaan::Bertengger(_)));
+        let (x, naik) = (p.x(), p.naik());
+        let mut geser = jendela(7, 170.0);
+        geser.kiri -= 3.0;
+        p.perbarui_dunia(Dunia {
+            jendela: vec![geser],
+            ..Dunia::default()
+        });
+        assert_eq!((p.x(), p.naik()), ((x - 3.0).max(0.0), naik + 20.0));
+        p.perbarui_dunia(Dunia::default());
+        assert!(matches!(p.keadaan, Keadaan::Jatuh(_)));
+        sampai(&mut p, |p| p.naik() == 0.0);
+    }
+
+    #[test]
+    fn bereaksi_pada_jendela_hanya_bila_terlihat() {
+        let mut p = pet(Dunia::default());
+        p.jendela_dibuka();
+        assert!(matches!(p.keadaan, Keadaan::Ekspresi(n) if SAAT_DIBUKA.contains(&n)));
+        p.jendela_ditutup();
+        assert!(matches!(p.keadaan, Keadaan::Ekspresi(n) if SAAT_DITUTUP.contains(&n)));
+
+        let mut p = pet(Dunia {
+            jendela: vec![jendela(7, 200.0)],
+            ..Dunia::default()
+        });
+        p.jendela_dibuka();
+        assert_eq!(
+            p.keadaan,
+            Keadaan::Diam,
+            "tertutup jendela, tidak ada yang melihat"
+        );
+    }
+
+    #[test]
+    fn tidak_bermain_saat_layar_penuh_atau_dimatikan() {
+        let dunia = Dunia {
+            bar_kiri: true,
+            layar_penuh: true,
+            ..Dunia::default()
+        };
+        let mut p = pet(dunia.clone());
+        let mut q = pet(Dunia {
+            layar_penuh: false,
+            ..dunia
+        });
+        q.atur_jeda_main(Duration::ZERO);
+        for _ in 0..20_000 {
+            p.maju(POTONGAN);
+            q.maju(POTONGAN);
+            assert!(!p.di_depan() && !q.di_depan());
+        }
+    }
+}

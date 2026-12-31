@@ -1,0 +1,42 @@
+# robomeng
+
+Robomeng adalah robot kucing pixel art yang berjalan di desktop Wayland. Ia merespons interaksi dan sesekali bermain di sekitar bar serta jendela.
+
+![Robomeng berjalan](assets/karakter/robot-kucing/pratinjau-walk.gif)
+
+## Fitur
+
+- Berjalan di tepi bawah layar
+- Bereaksi saat diklik, diusap, diseret, atau dilempar
+- Mengintip ke depan jendela
+- Tidur setelah PC tidak disentuh
+- Mengikuti gerakan kursor di Hyprland
+- Bermain dengan bar dan jendela di Hyprland
+
+## Kebutuhan
+
+Rust dan compositor Wayland dengan layer-shell, seperti Hyprland atau Sway. Mengikuti kursor dan bermain dengan bar serta jendela khusus Hyprland.
+
+## Menjalankan
+
+```sh
+git clone https://github.com/SukunDev/robomeng.git
+cd robomeng
+cargo run --release
+```
+
+## Opsi
+
+| Opsi | Nilai bawaan |
+|---|---|
+| `--karakter <folder>` | Karakter bawaan `assets/karakter/robot-kucing` |
+| `--skala <1-16>` | Ukuran tampil 128 piksel |
+| `--intip <detik>` | 180; `0` untuk mati |
+| `--main <detik>` | 300; `0` untuk mati |
+| `--tidur <detik>` | 180; `0` untuk mati |
+
+## Status
+
+Prototipe. Belum bereaksi ke CPU, RAM, atau baterai.
+
+Baca [panduan lengkap](docs/panduan.md) dan [catatan konsep](docs/brainstorming.md).

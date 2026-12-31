@@ -1,0 +1,11 @@
+# Hasil build
+/target
+
+# Alat lokal
+.codegraph/
+.playwright-mcp/
+
+# Rahasia dan log
+.env
+.env.*
+*.log
