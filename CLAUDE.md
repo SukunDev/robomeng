@@ -43,6 +43,7 @@ Jangan pernah memakai skew atau shear, yaitu menggeser tiap baris gambar ke samp
 - Sumber gambar: `assets/karakter/robot-kucing/sumber.aseprite` (32x32, layer `kaki`, `badan`, `tangan`, `kepala`, `wajah`). Pakai palet yang sudah ada.
 - Nama tag Aseprite sama dengan nama animasi di kode: `<interaksi>-<variasi>`, misalnya `jatuh-panik`.
 - Setelah menambah frame, periksa rentang semua tag; Aseprite bisa melebarkan tag sebelumnya.
+- `alat/gambar.sh skrip.lua` menambah animasi dari skrip Lua (contoh: `alat/contoh.lua`), memeriksa rentang tag, mengekspor, dan membuat pratinjau. Tambahkan `--simpan` bila hasilnya sudah benar.
 - Ekspor spritesheet ke `sprite.png` dan `sprite.json`, lalu lihat hasilnya sebelum menyebutnya selesai.
 
 ## Bermain di desktop
