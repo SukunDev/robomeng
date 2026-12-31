@@ -10,6 +10,8 @@ pub enum Laporan {
     TahunBaru,
     /// Pengingat yang diminta pengguna sudah waktunya.
     Pengingat,
+    /// Pengguna kembali setelah lama pergi.
+    Sambutan,
     /// Pekerjaan yang ditunggu pengguna berhasil atau gagal, misalnya build.
     Sukses,
     Gagal,
@@ -17,11 +19,12 @@ pub enum Laporan {
 
 impl Laporan {
     #[cfg(test)]
-    pub(super) const SEMUA: [Self; 6] = [
+    pub(super) const SEMUA: [Self; 7] = [
         Self::BateraiLemah,
         Self::Larut,
         Self::TahunBaru,
         Self::Pengingat,
+        Self::Sambutan,
         Self::Sukses,
         Self::Gagal,
     ];
@@ -32,6 +35,7 @@ impl Laporan {
             Self::Larut => &["malam-jam", "malam-bantal", "malam-selimut"],
             Self::TahunBaru => &["pesta-api", "pesta-terompet", "pesta-topi"],
             Self::Pengingat => &["ingat-weker", "ingat-lonceng", "ingat-papan"],
+            Self::Sambutan => &["sambut-lambai", "sambut-hati", "sambut-spanduk"],
             Self::Sukses => &["sukses-konfeti", "sukses-piala", "sukses-jempol"],
             Self::Gagal => &["gagal-panik", "gagal-kutu", "gagal-pingsan"],
         }
@@ -40,7 +44,7 @@ impl Laporan {
     /// Banyaknya babak setelah yang pertama.
     pub(super) fn babak(self) -> u32 {
         match self {
-            Self::Sukses | Self::Gagal => 0,
+            Self::Sukses | Self::Gagal | Self::Sambutan => 0,
             Self::BateraiLemah | Self::Larut => 1,
             Self::Pengingat => 2,
             Self::TahunBaru => 4,
@@ -157,6 +161,23 @@ mod tests {
             assert!(p.waktu < Duration::from_secs(80));
         }
         assert!(p.laporan.is_empty());
+    }
+
+    #[test]
+    fn disambut_hanya_setelah_lama_pergi() {
+        for (menit, disambut) in [(5, false), (40, true)] {
+            let mut p = pet();
+            p.pengguna_pergi();
+            p.maju(Duration::from_secs(10));
+            p.pengguna_kembali(Duration::from_secs(menit * 60));
+            let mut tampil = false;
+            for _ in 0..3_000 {
+                p.maju(POTONGAN);
+                p.beri_tahu_tertutup(true);
+                tampil |= p.di_depan();
+            }
+            assert_eq!(tampil, disambut, "{menit} menit");
+        }
     }
 
     #[test]

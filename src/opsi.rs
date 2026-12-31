@@ -126,16 +126,50 @@ impl Opsi {
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => return Err(gagal(e.to_string())),
         }
+        // Pilihan terakhir lewat perintah mengalahkan file pengaturan. Bila isinya rusak, abaikan.
+        if let Some(isi) = alamat_dandanan().and_then(|a| fs::read_to_string(a).ok()) {
+            let mut diingat = Self::default();
+            if diingat.terapkan(&isi).is_ok() {
+                (opsi.warna, opsi.aksesori) = (diingat.warna, diingat.aksesori);
+            }
+        }
         Ok(opsi)
     }
 }
 
-fn alamat() -> Option<PathBuf> {
-    let folder = env::var_os("XDG_CONFIG_HOME")
+/// Simpan pilihan pengguna untuk dipakai saat pet dinyalakan lagi. Gagal menyimpan tidak penting.
+pub fn ingat_dandanan(dandanan: (Warna, Aksesori)) {
+    if let Some(alamat) = alamat_dandanan() {
+        if let Some(folder) = alamat.parent() {
+            let _ = fs::create_dir_all(folder);
+        }
+        let _ = fs::write(alamat, isi_dandanan(dandanan));
+    }
+}
+
+fn isi_dandanan((warna, aksesori): (Warna, Aksesori)) -> String {
+    let warna = Warna::SEMUA
+        .iter()
+        .find(|w| w.1 == warna)
+        .map_or("", |w| w.0);
+    let aksesori = Aksesori::SEMUA.iter().find(|a| a.1 == aksesori);
+    let aksesori = aksesori.map_or("", |a| a.0);
+    format!("warna = {warna}\naksesori = {aksesori}\n")
+}
+
+fn alamat_dandanan() -> Option<PathBuf> {
+    Some(folder("XDG_STATE_HOME", ".local/state")?.join("robomeng/dandanan"))
+}
+
+fn folder(peubah: &str, bawaan: &str) -> Option<PathBuf> {
+    env::var_os(peubah)
         .filter(|f| !f.is_empty())
         .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(env::var_os("HOME")?).join(".config")))?;
-    Some(folder.join("robomeng/robomeng.conf"))
+        .or_else(|| Some(PathBuf::from(env::var_os("HOME")?).join(bawaan)))
+}
+
+fn alamat() -> Option<PathBuf> {
+    Some(folder("XDG_CONFIG_HOME", ".config")?.join("robomeng/robomeng.conf"))
 }
 
 #[cfg(test)]
@@ -152,6 +186,17 @@ mod tests {
         assert!(!o.aktif(Fitur::Musik) && !o.aktif(Fitur::Waktu) && o.aktif(Fitur::Pc));
         o.atur("tanpa", "").unwrap();
         assert!(o.aktif(Fitur::Musik), "baris perintah mengganti isi file");
+    }
+
+    #[test]
+    fn dandanan_tersimpan_utuh() {
+        for (_, w) in Warna::SEMUA {
+            for (_, a) in Aksesori::SEMUA {
+                let mut o = Opsi::default();
+                o.terapkan(&isi_dandanan((w, a))).unwrap();
+                assert_eq!((o.warna, o.aksesori), (w, a));
+            }
+        }
     }
 
     #[test]

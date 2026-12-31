@@ -36,7 +36,7 @@ Lalu jalankan `robomeng` dari autostart compositor, supaya pet muncul tiap login
 | Jatuhkan ke atas jendela | mendarat dan duduk di sana (khusus Hyprland); bisa diambil lagi |
 | Gerakkan kursor | matanya mengikuti; bila bergerak di dekat lantai, kadang dikejar (khusus Hyprland) |
 | Tidak menyentuh PC 3 menit (`--tidur <detik>`) | mengantuk, lalu tidur |
-| Kembali | bangun |
+| Kembali | bangun; bila perginya lebih dari 20 menit, pet menyambut di depan jendela |
 
 Tiap reaksi punya paling sedikit 3 animasi yang dipilih acak.
 Pet tidak mengambil fokus keyboard. Hanya kotak pet yang menerima klik, dan hanya saat tidak tertutup jendela. Selama diseret dan jatuh, pet tampil di depan jendela. Bila dipegang selagi sebagian tertutup, ia menembus jendela mulai dari bagian yang dipegang. Setelah mendarat di atas jendela, ia pulang ke belakang dengan roket, pintu, portal, atau asap ninja. Selama muncul sendiri di depan, semua klik diteruskan ke jendela. Butuh compositor Wayland dengan layer-shell, seperti Hyprland atau Sway.
@@ -109,6 +109,8 @@ tanpa = waktu, kerja
 ```
 
 ## Perintah
+
+Warna dan aksesori yang dipilih lewat perintah diingat di `~/.local/state/robomeng/dandanan`, dan mengalahkan file pengaturan.
 
 Pet yang sedang berjalan bisa diperintah dari terminal atau tombol pintas:
 

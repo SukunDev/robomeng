@@ -205,6 +205,10 @@ impl Karakter {
         }
     }
 
+    pub fn dandanan(&self) -> (Warna, Aksesori) {
+        (self.warna, self.aksesori)
+    }
+
     /// Warna mata yang terang dan yang redup, dalam urutan byte piksel.
     pub fn warna_mata(&self) -> ([u8; 4], [u8; 4]) {
         self.warna.mata()

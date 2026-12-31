@@ -79,6 +79,15 @@ impl Pet {
         piksel.iter().filter(|p| p[3] > 0).count() < KOSONG
     }
 
+    /// Warna dan aksesori yang berlaku, termasuk yang masih menunggu dipakai.
+    pub fn dandanan(&self) -> (Warna, Aksesori) {
+        let (warna, aksesori) = self.karakter.dandanan();
+        (
+            self.warna_baru.unwrap_or(warna),
+            self.aksesori_baru.unwrap_or(aksesori),
+        )
+    }
+
     /// Pergi lewat pintu, portal, atau asap, di lapisan yang sekarang.
     pub(super) fn menghilang(&mut self) {
         self.rencana = None;
@@ -259,7 +268,7 @@ mod tests {
             assert!(!terlihat(&p) && !p.bisa_disentuh() && !p.di_depan());
             p.atur_suasana(Suasana::Panas, true);
             p.coba(Coba::Ganggu);
-            p.pengguna_kembali();
+            p.pengguna_kembali(Duration::ZERO);
             p.maju(Duration::from_secs(60));
             assert_eq!(p.keadaan, Keadaan::Sembunyi, "tetap sembunyi");
             assert!(!p.bergerak(), "tidak menggambar saat sembunyi");

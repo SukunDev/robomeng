@@ -87,7 +87,7 @@ use crate::{
     hyprland,
     kendali::{self, Penerima, Perintah},
     musik,
-    opsi::{Fitur, Opsi},
+    opsi::{self, Fitur, Opsi},
     pc,
     pet::{Arah, Laporan, Pet, Tembus},
     sprite::{Letak, SudutBulat, Tirai, lukis, tembuskan},
@@ -203,6 +203,7 @@ struct Layar {
     /// Kapan saja pengguna minta diingatkan. Memakai jam dinding, supaya tetap benar setelah
     /// laptop tidur.
     pengingat: Vec<SystemTime>,
+    pergi_sejak: Option<SystemTime>,
     skala: u32,
     /// Ukuran permukaan utama; nol sampai compositor memberitahukannya.
     ukuran: (u32, u32),
@@ -280,6 +281,7 @@ pub fn jalankan(pet: Pet, skala: u32, opsi: &Opsi) -> Result<(), Box<dyn Error>>
         letak_pet,
         pet,
         pengingat: Vec::new(),
+        pergi_sejak: None,
         skala,
         ukuran: (0, 0),
         tampilan: None,
@@ -569,8 +571,14 @@ impl Layar {
             Perintah::Tampil => pet.munculkan(),
             Perintah::Coba(apa) => pet.coba(apa),
             Perintah::Kabar(l) => pet.kabari(l),
-            Perintah::Warna(w) => pet.ganti_warna(w),
-            Perintah::Aksesori(a) => pet.ganti_aksesori(a),
+            Perintah::Warna(w) => {
+                pet.ganti_warna(w);
+                opsi::ingat_dandanan(pet.dandanan());
+            }
+            Perintah::Aksesori(a) => {
+                pet.ganti_aksesori(a);
+                opsi::ingat_dandanan(pet.dandanan());
+            }
             Perintah::Ingatkan(lama) => {
                 self.pengingat.push(SystemTime::now() + lama);
                 pet.mencatat();
@@ -1256,8 +1264,15 @@ impl Dispatch2<ExtIdleNotificationV1, Layar> for DataIdle {
     ) {
         layar.maju();
         match kejadian {
-            ext_idle_notification_v1::Event::Idled => layar.pet.pengguna_pergi(),
-            ext_idle_notification_v1::Event::Resumed => layar.pet.pengguna_kembali(),
+            ext_idle_notification_v1::Event::Idled => {
+                layar.pergi_sejak = Some(SystemTime::now());
+                layar.pet.pengguna_pergi();
+            }
+            ext_idle_notification_v1::Event::Resumed => {
+                // Jam dinding, supaya waktu laptop tidur ikut dihitung.
+                let lama = layar.pergi_sejak.take().and_then(|t| t.elapsed().ok());
+                layar.pet.pengguna_kembali(lama.unwrap_or_default());
+            }
             _ => {}
         }
     }

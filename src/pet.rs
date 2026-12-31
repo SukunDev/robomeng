@@ -57,6 +57,8 @@ const LAMA_DIAM_MS: RangeInclusive<u64> = 3_000..=9_000;
 /// Selama ada suasana, misalnya kepanasan, pet tidak lama-lama diam biasa.
 const LAMA_DIAM_SUASANA_MS: RangeInclusive<u64> = 500..=1_800;
 const LAMA_EKSPRESI_MS: RangeInclusive<u64> = 1_800..=3_400;
+/// Pengguna yang pergi selama ini disambut saat kembali.
+const LAMA_PERGI: Duration = Duration::from_secs(20 * 60);
 /// Seberapa lama satu gaya tidur sebelum berganti.
 const LAMA_TIDUR: Duration = Duration::from_secs(20);
 /// Jarak jalan terpendek, dalam piksel sprite.
@@ -923,8 +925,12 @@ impl Pet {
         }
     }
 
-    pub fn pengguna_kembali(&mut self) {
+    /// `lama`: sejak kapan PC tidak disentuh.
+    pub fn pengguna_kembali(&mut self, lama: Duration) {
         self.pengguna_pergi = false;
+        if lama >= LAMA_PERGI {
+            self.antre_lapor(Laporan::Sambutan);
+        }
         if matches!(self.keadaan, Keadaan::Tidur(_)) {
             self.bereaksi(SAAT_BANGUN, 1_200);
         }
@@ -1638,7 +1644,7 @@ mod tests {
             );
             p.maju(Duration::from_secs(7));
         }
-        p.pengguna_kembali();
+        p.pengguna_kembali(Duration::ZERO);
         assert!(SAAT_BANGUN.contains(&ekspresi(&p)));
         p.maju(Duration::from_millis(2_500));
         assert_eq!(p.keadaan, Keadaan::Diam);

@@ -55,7 +55,7 @@ fn kejadian(p: &mut Pet, a: &mut Acak, kursor: &mut (f64, f64)) -> bool {
             if ya(a) {
                 p.pengguna_pergi();
             } else {
-                p.pengguna_kembali();
+                p.pengguna_kembali(Duration::from_secs(a.antara(0, 3_000)));
             }
         }
         13 => {
@@ -169,7 +169,7 @@ fn jalankan(benih: u64) {
     // Setelah semuanya tenang, pet harus kembali santai.
     p.dilepas();
     p.munculkan();
-    p.pengguna_kembali();
+    p.pengguna_kembali(Duration::ZERO);
     (p.jeda_main, p.jeda_ganggu, p.jeda_intip) = Default::default();
     let mulai = p.waktu;
     while p.keadaan != Keadaan::Diam || p.di_depan() {
