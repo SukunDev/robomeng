@@ -46,26 +46,36 @@ impl Laporan {
 impl Pet {
     /// Sampaikan secepatnya. Bila pet sedang sibuk atau pengguna pergi, tunggu dulu.
     pub fn kabari(&mut self, l: Laporan) {
-        self.laporan = Some(l);
+        self.antre_lapor(l);
         let tidur = matches!(self.keadaan, Keadaan::Tidur(_));
         if self.bisa_bereaksi() && !tidur && self.tingkat_klik.is_none() {
             self.coba_lapor();
         }
     }
 
+    pub(super) fn antre_lapor(&mut self, l: Laporan) {
+        // Dari beberapa pekerjaan yang selesai, cukup hasil yang terbaru.
+        let hasil = |l: &Laporan| matches!(l, Laporan::Sukses | Laporan::Gagal);
+        self.laporan.retain(|a| *a != l && !(hasil(a) && hasil(&l)));
+        self.laporan.push(l);
+    }
+
     pub(super) fn batal_lapor(&mut self, l: Laporan) {
-        if self.laporan == Some(l) {
-            self.laporan = None;
-        }
+        self.laporan.retain(|a| *a != l);
     }
 
     pub(super) fn coba_lapor(&mut self) -> bool {
-        if self.dunia.layar_penuh || self.pengguna_pergi || self.sembunyi {
+        let layar_diketahui = self.batas < f64::MAX;
+        if self.laporan.is_empty()
+            || !layar_diketahui
+            || !self.bisa_berpindah()
+            || self.dunia.layar_penuh
+            || self.pengguna_pergi
+            || self.sembunyi
+        {
             return false;
         }
-        let Some(l) = self.laporan.take() else {
-            return false;
-        };
+        let l = self.laporan.remove(0);
         let nama = self.pilih(MUNCUL_DI_BAR);
         self.masuk(nama, true);
         self.rencana = Some(Rencana::Lapor(l));
@@ -114,7 +124,7 @@ mod tests {
                 }
                 assert!(p.waktu < Duration::from_secs(40), "{l:?} macet");
             }
-            assert!(tampil && p.laporan.is_none());
+            assert!(tampil && p.laporan.is_empty());
         }
     }
 
@@ -127,12 +137,48 @@ mod tests {
         });
         p.kabari(Laporan::Sukses);
         p.maju(Duration::from_secs(30));
-        assert_eq!(p.laporan, Some(Laporan::Sukses));
+        assert_eq!(p.laporan, [Laporan::Sukses]);
         p.perbarui_dunia(Dunia::default());
         while !p.di_depan() {
             p.maju(POTONGAN);
             assert!(p.waktu < Duration::from_secs(80));
         }
-        assert_eq!(p.laporan, None);
+        assert!(p.laporan.is_empty());
+    }
+
+    #[test]
+    fn kabar_tidak_saling_menghapus() {
+        let mut p = pet();
+        p.sembunyikan();
+        for l in [
+            Laporan::BateraiLemah,
+            Laporan::Gagal,
+            Laporan::Larut,
+            Laporan::Sukses,
+        ] {
+            p.kabari(l);
+        }
+        let sisa = [Laporan::BateraiLemah, Laporan::Larut, Laporan::Sukses];
+        assert_eq!(
+            p.laporan, sisa,
+            "hanya hasil pekerjaan terbaru yang disimpan"
+        );
+    }
+
+    #[test]
+    fn kabar_sebelum_ukuran_layar_diketahui_ditunda() {
+        let mut p = Pet::dengan_benih(Karakter::bawaan().unwrap(), Duration::ZERO, 21);
+        p.atur_waktu(crate::waktu::Waktu {
+            pesta: true,
+            tahun_baru: true,
+            ..Default::default()
+        });
+        p.kabari(Laporan::TahunBaru);
+        assert_eq!(p.laporan, [Laporan::TahunBaru]);
+        p.atur_batas(400.0, 200.0);
+        while !p.mengganggu() {
+            p.maju(POTONGAN);
+            assert!(p.waktu < Duration::from_secs(40));
+        }
     }
 }

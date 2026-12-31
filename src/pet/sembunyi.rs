@@ -6,8 +6,8 @@ use std::time::Duration;
 use super::{Keadaan, Pet, SELAMANYA, Suasana, bermain::MUNCUL_DI_BAR, pasangan};
 use crate::{aplikasi::Kegiatan, warna::Warna};
 
-/// Sedekat ini dari lantai, pet boleh langsung menghilang.
-const DEKAT_LANTAI: f64 = 12.0;
+/// Gambar dengan piksel lebih sedikit dari ini dianggap kosong.
+const KOSONG: usize = 40;
 
 /// Reaksi yang bisa dipicu untuk dicoba. Suasana menyala sampai dipicu sekali lagi.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -47,44 +47,83 @@ impl Pet {
         if std::mem::replace(&mut self.sembunyi, true) {
             return;
         }
-        if self.bertumpu() {
-            self.lepas_pijakan(0.0);
-        }
-        let menapak = self.naik < DEKAT_LANTAI && self.turun == 0.0;
-        let sibuk = matches!(
-            self.keadaan,
-            Keadaan::Diseret(_) | Keadaan::Jatuh(_) | Keadaan::Masuk(_) | Keadaan::Keluar(_)
-        );
-        if menapak && !sibuk {
-            self.menghilang();
+        match self.keadaan {
+            _ if self.bertumpu() => self.lepas_pijakan(0.0),
+            Keadaan::Memanjat { .. } | Keadaan::DiAtasBar(_) | Keadaan::Merosot => {
+                let arah = if self.dinding_kanan { -1.0 } else { 1.0 };
+                self.lompat("jatuh-terbang", 60.0 * arah, 0.0);
+            }
+            // Baru mulai mengintip dan belum ada yang terlihat.
+            Keadaan::Muncul(_) if self.nyaris_kosong() => self.lenyap(),
+            // Yang ini memeriksa `sembunyi` sendiri begitu gerakannya selesai.
+            Keadaan::Diseret(_)
+            | Keadaan::Jatuh(_)
+            | Keadaan::Masuk(_)
+            | Keadaan::Keluar(_)
+            | Keadaan::Muncul(_)
+            | Keadaan::Merunduk(_)
+            | Keadaan::MunculLagi
+            | Keadaan::Roket
+            | Keadaan::DariLangit
+            | Keadaan::Payung => {}
+            _ => self.menghilang(),
         }
     }
 
+    fn nyaris_kosong(&self) -> bool {
+        let piksel = self.gambar().0.piksel.as_chunks::<4>().0;
+        piksel.iter().filter(|p| p[3] > 0).count() < KOSONG
+    }
+
+    /// Pergi lewat pintu, portal, atau asap, di lapisan yang sekarang.
     pub(super) fn menghilang(&mut self) {
         self.rencana = None;
         self.pindah = None;
         self.tetap_di_belakang = false;
-        self.naik = 0.0;
         let nama = self.pilih(MUNCUL_DI_BAR);
-        // Menghilang di lapisan yang sekarang.
         let ke_depan = !self.di_depan();
         self.masuk(nama, ke_depan);
     }
 
+    /// Sudah tidak terlihat; mulai bersembunyi.
+    pub(super) fn lenyap(&mut self) {
+        self.rencana = None;
+        self.pindah = None;
+        self.tetap_di_belakang = false;
+        self.pakai_warna_baru();
+        self.naik = 0.0;
+        self.turun = f64::from(self.karakter.tinggi) * 1.4;
+        self.ganti(Keadaan::Sembunyi, SELAMANYA);
+    }
+
     pub fn munculkan(&mut self) {
-        self.sembunyi = false;
-        if self.keadaan == Keadaan::Sembunyi {
-            self.turun = 0.0;
-            self.ke_depan = false;
-            let nama = pasangan(self.pilih(MUNCUL_DI_BAR));
-            self.ganti(Keadaan::Keluar(nama), self.lama_utuh(nama, 0));
+        let tadi = std::mem::take(&mut self.sembunyi);
+        match self.keadaan {
+            Keadaan::Sembunyi => {
+                self.turun = 0.0;
+                self.ke_depan = false;
+                let nama = pasangan(self.pilih(MUNCUL_DI_BAR));
+                self.ganti(Keadaan::Keluar(nama), self.lama_utuh(nama, 0));
+            }
+            // Berubah pikiran sebelum pet hilang: muncul lagi di belakang, bukan di depan.
+            Keadaan::Masuk(_) if tadi && self.ke_depan && self.rencana.is_none() => {
+                self.tetap_di_belakang = true;
+            }
+            _ => {}
         }
+    }
+
+    /// Apakah karakter ini punya gambar untuk berpindah tanpa terlihat.
+    pub(super) fn bisa_berpindah(&self) -> bool {
+        MUNCUL_DI_BAR
+            .iter()
+            .any(|n| self.karakter.punya(n) && self.karakter.punya(pasangan(n)))
     }
 
     /// Ganti warna bulu. Terjadi di balik pintu, portal, atau asap, supaya tidak tiba-tiba.
     pub fn ganti_warna(&mut self, warna: Warna) {
         self.warna_baru = Some(warna);
-        if self.keadaan == Keadaan::Sembunyi {
+        if self.keadaan == Keadaan::Sembunyi || !self.bisa_berpindah() {
             self.pakai_warna_baru();
         } else if self.bisa_bereaksi() {
             self.berganti_warna();
@@ -108,13 +147,12 @@ impl Pet {
     pub fn coba(&mut self, apa: Coba) {
         match apa {
             Coba::Suasana(s) => {
-                let aktif = !self.dipaksa.contains(&s);
-                if aktif {
-                    self.dipaksa.push(s);
-                } else {
+                if self.dipaksa.contains(&s) {
                     self.dipaksa.retain(|d| *d != s);
+                } else {
+                    self.dipaksa.push(s);
                 }
-                self.atur_suasana(s, aktif);
+                self.segarkan_suasana(s);
             }
             Coba::Ganggu | Coba::Main if self.bisa_bereaksi() => {
                 let (jeda, menuju) = if apa == Coba::Ganggu {
@@ -143,7 +181,11 @@ impl Pet {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{pet::POTONGAN, sprite::Karakter};
+    use crate::{
+        dunia::Dunia,
+        pet::{LAMA_MERUNDUK, Laporan, POTONGAN},
+        sprite::Karakter,
+    };
 
     fn pet() -> Pet {
         let mut p = Pet::dengan_benih(Karakter::bawaan().unwrap(), Duration::ZERO, 3);
@@ -208,6 +250,67 @@ mod tests {
             sampai(&mut p, |p| p.keadaan == Keadaan::Diam);
             assert_eq!((p.turun(), p.naik()), (0.0, 0.0));
         }
+    }
+
+    #[test]
+    fn sembunyi_selalu_cepat_dan_halus() {
+        let bar = Dunia {
+            bar_kiri: true,
+            ..Dunia::default()
+        };
+        // Kirim perintahnya di berbagai saat selama pet bermain, mengganggu, melapor, dan mengintip.
+        for i in 0..240 {
+            let mut p = pet();
+            p.perbarui_dunia(bar.clone());
+            p.x = 30.0;
+            match i % 6 {
+                0 | 1 => p.coba(Coba::Main),
+                2 => p.coba(Coba::Ganggu),
+                3 => p.kabari(Laporan::TahunBaru),
+                4 => p.ganti(Keadaan::Merunduk("intip"), LAMA_MERUNDUK),
+                _ => p.ganti(Keadaan::Merunduk("muncul-panjat"), LAMA_MERUNDUK),
+            }
+            for _ in 0..i * 9 {
+                p.maju(POTONGAN);
+                p.beri_tahu_tertutup(true);
+            }
+            let dari = p.keadaan;
+            let (tadi, naik) = (terlihat(&p), p.naik());
+            p.sembunyikan();
+            assert!(tadi || !terlihat(&p), "{dari:?}: malah muncul");
+            assert_eq!(p.naik(), naik, "{dari:?}: melompat");
+            let mulai = p.waktu;
+            sampai(&mut p, |p| p.keadaan == Keadaan::Sembunyi);
+            assert!(
+                p.waktu - mulai < Duration::from_millis(5_500),
+                "{dari:?} lama"
+            );
+        }
+    }
+
+    #[test]
+    fn batal_sembunyi_tidak_memunculkan_pet_di_depan() {
+        for ms in [20, 300, 600, 900, 1_300, 2_000] {
+            let mut p = pet();
+            p.sembunyikan();
+            p.maju(Duration::from_millis(ms));
+            p.munculkan();
+            while p.keadaan != Keadaan::Diam {
+                p.maju(POTONGAN);
+                assert!(!p.di_depan());
+            }
+        }
+    }
+
+    #[test]
+    fn mencoba_suasana_tidak_mematikan_yang_asli() {
+        let mut p = pet();
+        p.atur_musik(true);
+        p.coba(Coba::Suasana(Suasana::Musik));
+        p.coba(Coba::Suasana(Suasana::Musik));
+        assert_eq!(p.suasana, [Suasana::Musik]);
+        p.atur_musik(false);
+        assert!(p.suasana.is_empty());
     }
 
     #[test]

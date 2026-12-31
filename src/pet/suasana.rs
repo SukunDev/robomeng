@@ -103,12 +103,9 @@ impl Pet {
     pub fn perbarui_kondisi(&mut self, k: Kondisi) {
         let dicas_lalu = std::mem::replace(&mut self.dicas, k.dicas);
         let tadi_lemah = self.suasana.contains(&Suasana::BateraiLemah);
-        let dipaksa = self.dipaksa.clone();
-        let paksa = |s| dipaksa.contains(&s);
-        self.atur_suasana(Suasana::Panas, k.cpu_sibuk || paksa(Suasana::Panas));
-        self.atur_suasana(Suasana::Kenyang, k.ram_penuh || paksa(Suasana::Kenyang));
-        let lemah = k.baterai_lemah || paksa(Suasana::BateraiLemah);
-        self.atur_suasana(Suasana::BateraiLemah, lemah);
+        self.atur_suasana(Suasana::Panas, k.cpu_sibuk);
+        self.atur_suasana(Suasana::Kenyang, k.ram_penuh);
+        self.atur_suasana(Suasana::BateraiLemah, k.baterai_lemah);
         match (dicas_lalu, k.dicas) {
             // Bila tadinya lemah, akhir suasananya sudah menampilkan ini.
             (Some(false), Some(true)) if !tadi_lemah => self.bereaksi_santai(SAAT_DICAS),
@@ -117,7 +114,18 @@ impl Pet {
         }
     }
 
+    /// Suasana ini benar-benar mulai atau selesai.
     pub fn atur_suasana(&mut self, s: Suasana, aktif: bool) {
+        self.nyata.retain(|a| *a != s);
+        if aktif {
+            self.nyata.push(s);
+        }
+        self.segarkan_suasana(s);
+    }
+
+    /// Samakan suasana pet dengan yang nyata atau yang sedang dicoba pengguna.
+    pub(super) fn segarkan_suasana(&mut self, s: Suasana) {
+        let aktif = self.nyata.contains(&s) || self.dipaksa.contains(&s);
         if self.suasana.contains(&s) == aktif {
             return;
         }
@@ -125,7 +133,7 @@ impl Pet {
             self.suasana.push(s);
             self.bereaksi_santai(s.mulai());
             if s == Suasana::BateraiLemah {
-                self.laporan = Some(Laporan::BateraiLemah);
+                self.antre_lapor(Laporan::BateraiLemah);
             }
         } else {
             self.suasana.retain(|a| *a != s);
@@ -138,43 +146,49 @@ impl Pet {
         }
     }
 
-    /// Bereaksi hanya bila pet sedang tidak sibuk dengan pengguna atau permainannya.
-    fn bereaksi_santai(&mut self, pilihan: &[&'static str]) {
-        let santai = matches!(
-            self.keadaan,
-            Keadaan::Diam | Keadaan::Ekspresi(_) | Keadaan::Jalan { .. }
-        );
-        let sibuk = self.rencana.is_some() || self.tingkat_klik.is_some() || self.makan.is_some();
-        if santai && !sibuk {
-            self.bereaksi(pilihan, 1_600);
+    /// Bereaksi hanya bila pet sedang tidak sibuk dengan pengguna atau permainannya. Ekspresi yang
+    /// sedang diputar diselesaikan dulu.
+    fn bereaksi_santai(&mut self, pilihan: &'static [&'static str]) {
+        if self.rencana.is_some() || self.tingkat_klik.is_some() || self.makan.is_some() {
+            return;
         }
+        match self.keadaan {
+            Keadaan::Diam | Keadaan::Jalan { .. } => self.bereaksi(pilihan, 1_600),
+            Keadaan::Ekspresi(_) => self.reaksi_tertunda = Some(pilihan),
+            _ => {}
+        }
+    }
+
+    pub(super) fn lanjut_tertunda(&mut self) -> bool {
+        let Some(pilihan) = self.reaksi_tertunda.take() else {
+            return false;
+        };
+        self.bereaksi(pilihan, 1_600);
+        true
     }
 
     /// Yang sedang dikerjakan pengguna, ditebak dari aplikasinya.
     pub fn atur_kegiatan(&mut self, kegiatan: Option<Kegiatan>) {
         let baru = kegiatan.map(Suasana::Kerja);
-        let lama = self
-            .suasana
-            .iter()
-            .find(|s| matches!(s, Suasana::Kerja(_)))
-            .copied();
-        if lama == baru || lama.is_some_and(|l| self.dipaksa.contains(&l)) {
+        let kerja = |s: &&Suasana| matches!(s, Suasana::Kerja(_));
+        let lama = self.nyata.iter().find(kerja).copied();
+        if lama == baru {
             return;
         }
+        // Bila langsung berganti, hanya reaksi mulainya yang diputar.
         if let Some(l) = lama {
             self.atur_suasana(l, false);
         }
         if let Some(b) = baru {
+            self.reaksi_tertunda = None;
             self.atur_suasana(b, true);
         }
     }
 
     pub fn atur_waktu(&mut self, w: Waktu) {
         let lalu = std::mem::replace(&mut self.waktu_setempat, w);
-        let paksa = |p: &Self, s| p.dipaksa.contains(&s);
-        let (larut, pesta) = (paksa(self, Suasana::Larut), paksa(self, Suasana::Pesta));
-        self.atur_suasana(Suasana::Larut, w.larut || larut);
-        self.atur_suasana(Suasana::Pesta, w.pesta || pesta);
+        self.atur_suasana(Suasana::Larut, w.larut);
+        self.atur_suasana(Suasana::Pesta, w.pesta);
         if w.tahun_baru && !lalu.tahun_baru {
             self.kabari(Laporan::TahunBaru);
         }
@@ -183,13 +197,12 @@ impl Pet {
             self.jam_diingatkan = None;
         } else if self.jam_diingatkan != Some(w.jam) && !self.pengguna_pergi {
             self.jam_diingatkan = Some(w.jam);
-            self.laporan.get_or_insert(Laporan::Larut);
+            self.antre_lapor(Laporan::Larut);
         }
     }
 
     pub fn atur_musik(&mut self, main: bool) {
-        let paksa = self.dipaksa.contains(&Suasana::Musik);
-        self.atur_suasana(Suasana::Musik, main || paksa);
+        self.atur_suasana(Suasana::Musik, main);
     }
 
     /// Selama musik masih main, joget disambung tanpa berhenti dulu, kecuali sesekali.
@@ -280,7 +293,7 @@ mod tests {
             let mut p = pet();
             p.atur_suasana(s, true);
             assert!(s.mulai().contains(&ekspresi(&p)));
-            p.laporan = None;
+            p.laporan.clear();
             let mut terlihat = std::collections::HashSet::new();
             for _ in 0..40_000 {
                 p.maju(POTONGAN);
@@ -329,6 +342,10 @@ mod tests {
         p.perbarui_kondisi(k(true));
         assert!(SAAT_DICAS.contains(&ekspresi(&p)));
         p.perbarui_kondisi(k(false));
+        assert!(SAAT_DICAS.contains(&ekspresi(&p)), "diselesaikan dulu");
+        while SAAT_DICAS.contains(&ekspresi(&p)) {
+            p.maju(POTONGAN);
+        }
         assert!(SAAT_DICABUT.contains(&ekspresi(&p)));
     }
 

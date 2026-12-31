@@ -432,7 +432,7 @@ impl Pet {
         self.lompat(nama, vx, 0.0);
     }
 
-    fn lompat(&mut self, nama: &'static str, vx: f64, vy: f64) {
+    pub(super) fn lompat(&mut self, nama: &'static str, vx: f64, vy: f64) {
         self.condong = Pegas::default();
         self.gerak = Gerak {
             vx,

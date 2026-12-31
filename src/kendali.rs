@@ -3,7 +3,7 @@
 
 use std::{
     env, fs,
-    io::{self, Read, Write},
+    io::{ErrorKind, Read, Write},
     os::unix::net::{UnixListener, UnixStream},
     path::PathBuf,
     time::Duration,
@@ -14,8 +14,9 @@ use crate::{
     warna::Warna,
 };
 
-const BATAS_TUNGGU: Duration = Duration::from_millis(200);
-const PANJANG_MAKS: u64 = 64;
+/// Pengirim yang belum selesai setelah ini diputus.
+pub const BATAS_TUNGGU: Duration = Duration::from_secs(2);
+const PANJANG_MAKS: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Perintah {
@@ -84,19 +85,62 @@ impl Drop for Penerima {
     }
 }
 
-/// Terima satu perintah. `Ok(None)` bila isinya tidak dikenal.
-pub fn terima(soket: &UnixListener) -> io::Result<Option<Perintah>> {
-    let (aliran, _) = soket.accept()?;
-    aliran.set_nonblocking(false)?;
-    aliran.set_read_timeout(Some(BATAS_TUNGGU))?;
-    let mut teks = String::new();
-    let terbaca = aliran.take(PANJANG_MAKS).read_to_string(&mut teks);
-    Ok(terbaca.ok().and_then(|_| Perintah::baca(&teks)))
+/// Perintah yang sedang diterima dari satu pengirim, tanpa pernah menunggu.
+#[derive(Default)]
+pub struct Masukan(Vec<u8>);
+
+impl Masukan {
+    /// Baca yang sudah datang. `None` bila belum lengkap; `Some(None)` bila tidak dikenal.
+    pub fn baca(&mut self, mut aliran: impl Read) -> Option<Option<Perintah>> {
+        let mut potongan = [0; PANJANG_MAKS];
+        loop {
+            match aliran.read(&mut potongan) {
+                Ok(0) => break,
+                Ok(n) => self.0.extend_from_slice(&potongan[..n]),
+                Err(e) if e.kind() == ErrorKind::WouldBlock => return None,
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(_) => return Some(None),
+            }
+            if self.0.contains(&b'\n') || self.0.len() > PANJANG_MAKS {
+                break;
+            }
+        }
+        let baris = self.0.split(|b| *b == b'\n').next().unwrap_or_default();
+        Some(std::str::from_utf8(baris).ok().and_then(Perintah::baca))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pengirim_lambat_tidak_ditunggu() {
+        let (mut kirim, terima) = UnixStream::pair().unwrap();
+        terima.set_nonblocking(true).unwrap();
+        let mut m = Masukan::default();
+        assert_eq!(m.baca(&terima), None);
+        kirim.write_all(b"sembu").unwrap();
+        assert_eq!(m.baca(&terima), None);
+        kirim.write_all(b"nyi\n").unwrap();
+        assert_eq!(
+            m.baca(&terima),
+            Some(Some(Perintah::Sembunyi)),
+            "tanpa ditutup"
+        );
+
+        let mut m = Masukan::default();
+        kirim.write_all(&[b'x'; 200]).unwrap();
+        assert_eq!(m.baca(&terima), Some(None), "terlalu panjang");
+
+        let (mut kirim, terima) = UnixStream::pair().unwrap();
+        kirim.write_all(b"ganti").unwrap();
+        drop(kirim);
+        assert_eq!(
+            Masukan::default().baca(&terima),
+            Some(Some(Perintah::Ganti))
+        );
+    }
 
     #[test]
     fn membaca_perintah() {

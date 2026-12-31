@@ -444,6 +444,7 @@ fn pantau_aplikasi(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
 fn pantau_waktu(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     handle.insert_source(Timer::immediate(), |_, _, layar| {
         layar.maju();
+        layar.segarkan_kursor();
         layar.pet.atur_waktu(Waktu::sekarang());
         TimeoutAction::ToDuration(waktu::JEDA_PERIKSA)
     })?;
@@ -476,25 +477,48 @@ fn pantau_musik(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Baca satu perintah tanpa menahan gerakan pet, lalu jalankan.
+fn layani_pengirim<'l>(
+    handle: &LoopHandle<'l, Layar>,
+    aliran: UnixStream,
+) -> Result<(), Box<dyn Error + 'l>> {
+    aliran.set_nonblocking(true)?;
+    let mut masukan = kendali::Masukan::default();
+    let sumber = Generic::new(aliran, Interest::READ, Mode::Level);
+    let tanda = handle.insert_source(sumber, move |_, aliran, layar| {
+        let Some(perintah) = masukan.baca(&**aliran) else {
+            return Ok(PostAction::Continue);
+        };
+        if let Some(p) = perintah {
+            layar.perintah(p);
+        }
+        Ok(PostAction::Remove)
+    })?;
+    let pengatur = handle.clone();
+    handle.insert_source(
+        Timer::from_duration(kendali::BATAS_TUNGGU),
+        move |_, _, _| {
+            pengatur.remove(tanda);
+            TimeoutAction::Drop
+        },
+    )?;
+    Ok(())
+}
+
 /// Jalankan perintah yang dikirim lewat `--kirim`.
-fn terima_perintah(handle: &LoopHandle<Layar>) -> Result<Option<Penerima>, Box<dyn Error>> {
+fn terima_perintah<'l>(
+    handle: &LoopHandle<'l, Layar>,
+) -> Result<Option<Penerima>, Box<dyn Error + 'l>> {
     let Some(penerima) = Penerima::buka() else {
         eprintln!("robomeng: pet ini tidak menerima perintah; mungkin sudah ada pet lain");
         return Ok(None);
     };
     let sumber = Generic::new(penerima.soket.try_clone()?, Interest::READ, Mode::Level);
-    handle.insert_source(sumber, |_, soket, layar| {
-        if let Ok(Some(perintah)) = kendali::terima(soket) {
-            layar.maju();
-            let pet = &mut layar.pet;
-            match perintah {
-                Perintah::Ganti if pet.tersembunyi() => pet.munculkan(),
-                Perintah::Sembunyi | Perintah::Ganti => pet.sembunyikan(),
-                Perintah::Tampil => pet.munculkan(),
-                Perintah::Coba(apa) => pet.coba(apa),
-                Perintah::Kabar(l) => pet.kabari(l),
-                Perintah::Warna(w) => pet.ganti_warna(w),
-            }
+    let pengatur = handle.clone();
+    handle.insert_source(sumber, move |_, soket, _| {
+        if let Ok((aliran, _)) = soket.accept() {
+            // Satu pengirim yang gagal tidak boleh menghentikan pet.
+            let _ = layani_pengirim(&pengatur, aliran);
         }
         Ok(PostAction::Continue)
     })?;
@@ -510,6 +534,28 @@ fn ukuran_kanvas(pet: &Pet, skala: u32) -> (i32, i32) {
 }
 
 impl Layar {
+    fn perintah(&mut self, perintah: Perintah) {
+        self.maju();
+        self.segarkan_kursor();
+        let pet = &mut self.pet;
+        match perintah {
+            Perintah::Ganti if pet.tersembunyi() => pet.munculkan(),
+            Perintah::Sembunyi | Perintah::Ganti => pet.sembunyikan(),
+            Perintah::Tampil => pet.munculkan(),
+            Perintah::Coba(apa) => pet.coba(apa),
+            Perintah::Kabar(l) => pet.kabari(l),
+            Perintah::Warna(w) => pet.ganti_warna(w),
+        }
+    }
+
+    /// Letak kursor hanya dipantau saat pet diam, jadi bisa usang saat ada yang perlu dikabarkan.
+    fn segarkan_kursor(&mut self) {
+        let kursor = hyprland::socket().and_then(|s| hyprland::kursor(&s));
+        if let Some((x, _)) = kursor.and_then(|k| self.kursor_pet(k)) {
+            self.pet.catat_kursor(x);
+        }
+    }
+
     /// Berapa lama boleh menunggu sebelum memeriksa pet lagi.
     fn tunggu(&self) -> Duration {
         if self.menunggu_layar {

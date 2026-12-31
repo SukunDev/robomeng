@@ -57,8 +57,12 @@ impl Pemantau {
             None => self.bus.insert(Bus::sambung()?),
         };
         for nama in bus.pemutar()? {
-            if bus.sedang_main(&nama)? {
-                return Ok(true);
+            match bus.sedang_main(&nama) {
+                Ok(true) => return Ok(true),
+                Ok(false) => {}
+                // Pemutar ini macet. Jawabannya bisa datang terlambat, jadi sambung ulang sebelum
+                // menanyai yang lain.
+                Err(_) => *bus = Bus::sambung()?,
             }
         }
         Ok(false)

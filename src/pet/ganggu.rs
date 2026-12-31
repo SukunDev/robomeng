@@ -59,6 +59,7 @@ impl Pet {
             || !self.menuju_ganggu.is_zero()
             || self.pengguna_pergi
             || self.dunia.layar_penuh
+            || !self.bisa_berpindah()
             || !SAAT_MENGGANGGU.iter().any(|n| self.karakter.punya(n))
         {
             return false;
