@@ -18,6 +18,9 @@ aseprite -b "$hasil/sumber.aseprite" --sheet-type rows --sheet-columns 24 --merg
   --format json-array --list-tags --list-layers --list-slices \
   --sheet "$hasil/sprite.png" --data "$hasil/sprite.json" > /dev/null
 
+aseprite -b --script-param f="$hasil/sumber.aseprite" --script-param o="$hasil/kepala.json" \
+  --script alat/kepala.lua
+
 tag() { jq -c '.meta.frameTags[] | [.name, .from, .to]' "$1"; }
 if tag "$aset/sprite.json" | grep -vxFf <(tag "$hasil/sprite.json"); then
   echo "rentang tag lama berubah" >&2
@@ -39,7 +42,7 @@ magick "$hasil/sprite.png" -write mpr:s +delete "${baris[@]}" -background '#4660
   -append -flatten -filter point -resize 500% "$hasil/pratinjau.png"
 
 if [ "${2-}" = --simpan ]; then
-  cp "$hasil"/sumber.aseprite "$hasil"/sprite.png "$hasil"/sprite.json "$aset/"
+  cp "$hasil"/sumber.aseprite "$hasil"/sprite.png "$hasil"/sprite.json "$hasil"/kepala.json "$aset/"
   echo "disimpan ke $aset"
 fi
 echo "pratinjau: $hasil/pratinjau.png"

@@ -2,13 +2,14 @@
 
 use std::{env, fs, io::ErrorKind, path::PathBuf, time::Duration};
 
-use crate::warna::Warna;
+use crate::{aksesori::Aksesori, warna::Warna};
 
 #[derive(Debug, PartialEq)]
 pub struct Opsi {
     pub karakter: Option<PathBuf>,
     pub skala: Option<u32>,
     pub warna: Warna,
+    pub aksesori: Aksesori,
     /// Rata-rata jarak antar intipan ke depan jendela. Nol berarti tidak pernah, juga di bawah ini.
     pub intip: Duration,
     /// Rata-rata jarak antar permainan dengan bar dan jendela.
@@ -35,6 +36,7 @@ impl Default for Opsi {
             karakter: None,
             skala: None,
             warna: Warna::default(),
+            aksesori: Aksesori::default(),
             intip: Duration::from_secs(180),
             main: Duration::from_secs(300),
             ganggu: Duration::from_secs(600),
@@ -65,6 +67,12 @@ impl Opsi {
                 self.warna = Warna::baca(nilai).ok_or_else(|| {
                     let nama = Warna::SEMUA.map(|w| w.0).join(", ");
                     format!("warna harus salah satu dari: {nama}")
+                })?;
+            }
+            "aksesori" => {
+                self.aksesori = Aksesori::baca(nilai).ok_or_else(|| {
+                    let nama = Aksesori::SEMUA.map(|a| a.0).join(", ");
+                    format!("aksesori harus salah satu dari: {nama}")
                 })?;
             }
             "intip" => self.intip = detik()?,

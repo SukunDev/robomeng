@@ -107,7 +107,8 @@ fn kejadian(p: &mut Pet, a: &mut Acak, kursor: &mut (f64, f64)) -> bool {
             }
             p.file_pergi();
         }
-        23 => p.ganti_warna(Warna::SEMUA[a.antara(0, 5) as usize].1),
+        23 if a.antara(0, 9) == 0 => p.ganti_warna(Warna::SEMUA[a.antara(0, 5) as usize].1),
+        23 if ya(a) => p.ganti_aksesori(Aksesori::SEMUA[a.antara(0, 4) as usize].1),
         24 => p.tunjukkan_info(a.antara(0, 23) as i8, a.antara(0, 59) as i8),
         22 => p.digulir(a.antara(0, 12) as f64 - 6.0),
         _ => {

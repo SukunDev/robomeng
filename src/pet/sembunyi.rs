@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use super::{Keadaan, Pet, SELAMANYA, Suasana, bermain::MUNCUL_DI_BAR, pasangan};
-use crate::{aplikasi::Kegiatan, warna::Warna};
+use crate::{aksesori::Aksesori, aplikasi::Kegiatan, warna::Warna};
 
 /// Gambar dengan piksel lebih sedikit dari ini dianggap kosong.
 const KOSONG: usize = 40;
@@ -95,7 +95,7 @@ impl Pet {
         self.pindah = None;
         self.tetap_di_belakang = false;
         self.pijakan = None;
-        self.pakai_warna_baru();
+        self.pakai_dandanan();
         self.naik = 0.0;
         self.turun = f64::from(self.karakter.tinggi) * 1.4;
         self.ganti(Keadaan::Sembunyi, SELAMANYA);
@@ -128,23 +128,35 @@ impl Pet {
     /// Ganti warna bulu. Terjadi di balik pintu, portal, atau asap, supaya tidak tiba-tiba.
     pub fn ganti_warna(&mut self, warna: Warna) {
         self.warna_baru = Some(warna);
+        self.mulai_berdandan();
+    }
+
+    pub fn ganti_aksesori(&mut self, aksesori: Aksesori) {
+        self.aksesori_baru = Some(aksesori);
+        self.mulai_berdandan();
+    }
+
+    fn mulai_berdandan(&mut self) {
         if self.keadaan == Keadaan::Sembunyi || !self.bisa_berpindah() {
-            self.pakai_warna_baru();
+            self.pakai_dandanan();
         } else if self.bisa_bereaksi() {
-            self.berganti_warna();
+            self.berdandan();
         }
     }
 
-    pub(super) fn berganti_warna(&mut self) {
+    pub(super) fn berdandan(&mut self) {
         self.rencana = None;
         let nama = self.pilih(MUNCUL_DI_BAR);
         self.masuk(nama, true);
         self.tetap_di_belakang = true;
     }
 
-    pub(super) fn pakai_warna_baru(&mut self) {
+    pub(super) fn pakai_dandanan(&mut self) {
         if let Some(w) = self.warna_baru.take() {
             self.karakter.warnai(w);
+        }
+        if let Some(a) = self.aksesori_baru.take() {
+            self.karakter.pasang(a);
         }
     }
 

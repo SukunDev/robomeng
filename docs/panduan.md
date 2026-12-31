@@ -103,6 +103,7 @@ Semua opsi bisa ditulis di `~/.config/robomeng/robomeng.conf`, satu tiap baris. 
 ganggu = 900
 main = 300
 warna = oranye
+aksesori = pita
 # matikan reaksi: pc, musik, kerja, waktu
 tanpa = waktu, kerja
 ```
@@ -115,6 +116,7 @@ Pet yang sedang berjalan bisa diperintah dari terminal atau tombol pintas:
 robomeng --kirim ganti          # sembunyi, atau muncul lagi
 robomeng --kirim "warna hitam"  # krem, hitam, oranye, abu, mint, merah-muda
 robomeng --kirim "ingatkan 25"  # 25 menit lagi; 90d = detik, 2j = jam, batal = hapus semua
+robomeng --kirim "aksesori topi" # tidak, topi, pita, mahkota, bunga
 robomeng --kirim info           # sama dengan klik kanan
 robomeng --kirim sukses         # atau gagal: pet muncul di depan dan mengabarkannya
 robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, kejar, panas, kenyang, lemas, musik, koding, gambar, game, baca, malam, pesta, putus
@@ -130,6 +132,6 @@ cargo build && robomeng --kirim sukses || robomeng --kirim gagal
 
 ## Karakter
 
-Satu karakter = satu folder berisi `sprite.png` dan `sprite.json` hasil ekspor spritesheet Aseprite, dengan tag animasi. Tag `idle` wajib ada. Tag `walk` digambar menghadap kanan; tanpa itu pet hanya diam. Tag `intip` diputar sekali di depan jendela, dan harus diawali serta diakhiri gambar yang nyaris kosong. Nama ekspresi ada di `src/pet.rs`; yang tidak tersedia diganti `idle`. Jalankan karakter lain dengan `--karakter <folder>`.
+Satu karakter = satu folder berisi `sprite.png` dan `sprite.json` hasil ekspor spritesheet Aseprite, dengan tag animasi. Tag `idle` wajib ada. Tag `walk` digambar menghadap kanan; tanpa itu pet hanya diam. Tag `intip` diputar sekali di depan jendela, dan harus diawali serta diakhiri gambar yang nyaris kosong. Nama ekspresi ada di `src/pet.rs`; yang tidak tersedia diganti `idle`. Bila ada `kepala.json` (letak kepala tiap frame, dibuat `alat/kepala.lua`), karakter itu bisa memakai aksesori. Jalankan karakter lain dengan `--karakter <folder>`.
 
 Karakter bawaan ada di `assets/karakter/robot-kucing`; gambar yang bisa disunting adalah `sumber.aseprite`.

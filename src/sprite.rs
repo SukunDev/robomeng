@@ -4,7 +4,11 @@ use std::{collections::HashMap, error::Error, fs, io::Cursor, path::Path, time::
 
 use serde::Deserialize;
 
-use crate::{pet::Tembus, warna::Warna};
+use crate::{
+    aksesori::{Aksesori, Kepala},
+    pet::Tembus,
+    warna::Warna,
+};
 
 /// Satu gambar siap tampil: ARGB8888 premultiplied, urutan byte B, G, R, A.
 pub struct Frame {
@@ -18,6 +22,11 @@ pub struct Karakter {
     frame: Vec<Frame>,
     animasi: HashMap<String, (usize, usize)>,
     warna: Warna,
+    /// Letak kepala tiap frame; kosong bila karakternya tidak menyediakannya.
+    kepala: Vec<Option<Kepala>>,
+    aksesori: Aksesori,
+    /// Piksel asli di balik aksesori: nomor frame, letak bytenya, dan warnanya.
+    tertutup: Vec<(usize, usize, [u8; 4])>,
 }
 
 #[derive(Deserialize)]
@@ -56,22 +65,36 @@ struct Tag {
 impl Karakter {
     /// Karakter bawaan yang ikut tertanam di program.
     pub fn bawaan() -> Result<Self, Box<dyn Error>> {
-        Self::dari_data(
+        let mut k = Self::dari_data(
             include_bytes!("../assets/karakter/robot-kucing/sprite.png"),
             include_str!("../assets/karakter/robot-kucing/sprite.json"),
-        )
+        )?;
+        k.letakkan_kepala(include_str!("../assets/karakter/robot-kucing/kepala.json"))?;
+        Ok(k)
     }
 
-    /// Folder berisi `sprite.png` dan `sprite.json`.
+    fn letakkan_kepala(&mut self, json: &str) -> Result<(), Box<dyn Error>> {
+        self.kepala = serde_json::from_str(json)?;
+        if self.kepala.len() != self.frame.len() {
+            return Err("isi kepala.json tidak sebanyak frame".into());
+        }
+        Ok(())
+    }
+
+    /// Folder berisi `sprite.png` dan `sprite.json`, dan `kepala.json` bila bisa memakai aksesori.
     pub fn dari_folder(folder: &Path) -> Result<Self, Box<dyn Error>> {
         let baca = |nama: &str| {
             let path = folder.join(nama);
             fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))
         };
-        Self::dari_data(
+        let mut k = Self::dari_data(
             &baca("sprite.png")?,
             std::str::from_utf8(&baca("sprite.json")?)?,
-        )
+        )?;
+        if folder.join("kepala.json").exists() {
+            k.letakkan_kepala(std::str::from_utf8(&baca("kepala.json")?)?)?;
+        }
+        Ok(k)
     }
 
     fn dari_data(gambar: &[u8], json: &str) -> Result<Self, Box<dyn Error>> {
@@ -141,15 +164,45 @@ impl Karakter {
             frame,
             animasi,
             warna: Warna::default(),
+            kepala: Vec::new(),
+            aksesori: Aksesori::default(),
+            tertutup: Vec::new(),
         })
     }
 
     /// Ganti warna bulunya. Karakter yang tidak memakai palet robot kucing tidak berubah.
     pub fn warnai(&mut self, baru: Warna) {
+        // Yang di balik aksesori juga harus ikut berganti.
+        let aksesori = self.aksesori;
+        self.pasang(Aksesori::Tidak);
         for f in &mut self.frame {
             self.warna.tukar(baru, &mut f.piksel);
         }
         self.warna = baru;
+        self.pasang(aksesori);
+    }
+
+    /// Pasang hiasan kepala, menggantikan yang lama.
+    pub fn pasang(&mut self, baru: Aksesori) {
+        for (n, i, asli) in self.tertutup.drain(..).rev() {
+            self.frame[n].piksel[i..i + 4].copy_from_slice(&asli);
+        }
+        self.aksesori = baru;
+        let (lebar, tinggi) = (self.lebar as i32, self.tinggi as i32);
+        for (n, kepala) in self.kepala.iter().enumerate() {
+            let Some(kepala) = kepala else {
+                continue;
+            };
+            for (x, y, warna) in baru.titik(*kepala) {
+                if !(0..lebar).contains(&x) || !(0..tinggi).contains(&y) {
+                    continue;
+                }
+                let i = ((y * lebar + x) * 4) as usize;
+                let p = &mut self.frame[n].piksel[i..i + 4];
+                self.tertutup.push((n, i, [p[0], p[1], p[2], p[3]]));
+                p.copy_from_slice(&warna);
+            }
+        }
     }
 
     /// Warna mata yang terang dan yang redup, dalam urutan byte piksel.

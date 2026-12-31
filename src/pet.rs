@@ -19,6 +19,7 @@ use std::{
 };
 
 use crate::{
+    aksesori::Aksesori,
     dunia::Dunia,
     pc::Angka,
     sprite::{Frame, Karakter},
@@ -401,6 +402,7 @@ pub struct Pet {
     /// Muncul lagi di lapisan yang sama, bukan di depan jendela.
     tetap_di_belakang: bool,
     warna_baru: Option<Warna>,
+    aksesori_baru: Option<Aksesori>,
     /// Jam terakhir pengguna diingatkan untuk tidur.
     jam_diingatkan: Option<i8>,
     waktu_setempat: Waktu,
@@ -489,6 +491,7 @@ impl Pet {
             pindah: None,
             tetap_di_belakang: false,
             warna_baru: None,
+            aksesori_baru: None,
             jam_diingatkan: None,
             waktu_setempat: Waktu::default(),
             nyata: Vec::new(),
@@ -1242,7 +1245,7 @@ impl Pet {
             Keadaan::Masuk(_) if self.sembunyi => self.lenyap(),
             Keadaan::Masuk(nama) => {
                 let nama = pasangan(nama);
-                self.pakai_warna_baru();
+                self.pakai_dandanan();
                 if std::mem::take(&mut self.tetap_di_belakang) {
                     self.ke_depan = false;
                 }
@@ -1375,8 +1378,8 @@ impl Pet {
             self.menghilang();
             return;
         }
-        if self.warna_baru.is_some() {
-            self.berganti_warna();
+        if self.warna_baru.is_some() || self.aksesori_baru.is_some() {
+            self.berdandan();
             return;
         }
         if self.pengguna_pergi {

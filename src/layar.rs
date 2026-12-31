@@ -570,6 +570,7 @@ impl Layar {
             Perintah::Coba(apa) => pet.coba(apa),
             Perintah::Kabar(l) => pet.kabari(l),
             Perintah::Warna(w) => pet.ganti_warna(w),
+            Perintah::Aksesori(a) => pet.ganti_aksesori(a),
             Perintah::Ingatkan(lama) => {
                 self.pengingat.push(SystemTime::now() + lama);
                 pet.mencatat();

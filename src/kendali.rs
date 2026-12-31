@@ -10,6 +10,7 @@ use std::{
 };
 
 use crate::{
+    aksesori::Aksesori,
     pet::{Coba, Laporan},
     warna::Warna,
 };
@@ -27,6 +28,7 @@ pub enum Perintah {
     Coba(Coba),
     Kabar(Laporan),
     Warna(Warna),
+    Aksesori(Aksesori),
     Ingatkan(Duration),
     BatalIngatkan,
     Info,
@@ -45,6 +47,7 @@ impl Perintah {
                 ("coba", nama) => Self::Coba(Coba::baca(nama)?),
                 ("ingatkan", "batal") => Self::BatalIngatkan,
                 ("ingatkan", lama) => Self::Ingatkan(baca_lama(lama)?),
+                ("aksesori", nama) => Self::Aksesori(Aksesori::baca(nama)?),
                 ("warna", nama) => Self::Warna(Warna::baca(nama)?),
                 _ => return None,
             },

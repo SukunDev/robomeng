@@ -1,3 +1,4 @@
+mod aksesori;
 mod aplikasi;
 mod dunia;
 mod hyprland;
@@ -28,6 +29,7 @@ Pemakaian: robomeng [opsi]
   --karakter <folder>  folder berisi sprite.png dan sprite.json
   --skala <1-16>       kelipatan ukuran gambar (bawaan: tampil 128 piksel)
   --warna <nama>       krem, hitam, oranye, abu, mint, atau merah-muda
+  --aksesori <nama>    tidak, topi, pita, mahkota, atau bunga
   --intip <detik>      rata-rata jarak antar intipan ke depan jendela (bawaan: 180, 0 = mati)
   --main <detik>       rata-rata jarak antar permainan dengan bar dan jendela (bawaan: 300, 0 = mati)
   --ganggu <detik>     rata-rata jarak antar gangguan saat Anda bekerja (bawaan: 600, 0 = mati)
@@ -35,7 +37,7 @@ Pemakaian: robomeng [opsi]
   --tanpa <daftar>     matikan reaksi, dipisah koma: pc, musik, kerja, waktu
   --kirim <perintah>   kirim perintah ke pet yang sedang berjalan, lalu selesai:
                        sembunyi, tampil, ganti (sembunyi atau tampil),
-                       \"warna <nama>\",
+                       \"warna <nama>\", \"aksesori <nama>\",
                        \"ingatkan <lama>\" (25 = menit, 90d = detik, 2j = jam),
                        \"ingatkan batal\",
                        info (jam, lalu baterai, CPU, dan RAM),
@@ -93,6 +95,7 @@ fn mulai() -> Result<(), Box<dyn Error>> {
     if opsi.warna != Warna::default() {
         karakter.warnai(opsi.warna);
     }
+    karakter.pasang(opsi.aksesori);
     let skala = opsi
         .skala
         .unwrap_or((UKURAN_TAMPIL / karakter.tinggi).max(1));
