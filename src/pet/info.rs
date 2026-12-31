@@ -74,7 +74,11 @@ impl Pet {
         // Setelah lama tidak ditanya, mulai lagi dari jam.
         self.urutan_info = if sedang { self.urutan_info + 1 } else { 0 };
         let info = pilihan[self.urutan_info % pilihan.len()];
-        let nama = self.pilih(SAAT_INFO);
+        // Selama masih diklik, posenya tetap; hanya angkanya yang berganti.
+        let nama = match self.keadaan {
+            Keadaan::Info(nama) => nama,
+            _ => self.pilih(SAAT_INFO),
+        };
         // Karakter kecil tidak punya tempat untuk angkanya.
         let muat = self.karakter.lebar as usize >= MUKA.0 + MUKA.2
             && self.karakter.tinggi as usize >= MUKA.1 + 10;
@@ -188,10 +192,12 @@ mod tests {
             baterai: Some(0.07),
         });
         let mut layar_lalu = Vec::new();
+        let mut pose = None;
         for _ in 0..4 {
             p.tunjukkan_info(9, 30);
             let baru = layar(&p);
             assert_ne!(baru, layar_lalu);
+            assert_eq!(*pose.get_or_insert(p.keadaan), p.keadaan, "posenya tetap");
             layar_lalu = baru;
         }
         assert_eq!(

@@ -1209,7 +1209,8 @@ impl Pet {
             Keadaan::Diam => self.pilih_kegiatan(),
             Keadaan::Ekspresi(nama) => {
                 let lanjut = self.lanjut_klik(nama)
-                    || self.lanjut_makan()
+                    || self.lanjut_digulir(nama)
+                    || self.lanjut_makan(nama)
                     || self.lanjut_tertunda()
                     || self.lanjut_joget(nama);
                 if !lanjut {

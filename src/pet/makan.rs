@@ -47,13 +47,23 @@ impl Pet {
     }
 
     /// Babak berikutnya setelah sebuah animasi makan selesai.
-    pub(super) fn lanjut_makan(&mut self) -> bool {
+    pub(super) fn lanjut_makan(&mut self, nama: &str) -> bool {
         match self.makan {
-            Some(Makan::Menunggu) => self.file_datang(),
+            // Tetap dengan animasi yang sama selama filenya masih dipegang.
+            Some(Makan::Menunggu) => self.sisa = self.lama_utuh(nama, 0),
             Some(Makan::Mengunyah) => self.bereaksi(SESUDAH_MAKAN, 900),
             None => return false,
         }
         true
+    }
+
+    /// Selama roda masih diputar, reaksinya diteruskan dengan animasi yang sama.
+    pub(super) fn lanjut_digulir(&mut self, nama: &str) -> bool {
+        let masih = self.digulir_terus && self.waktu - self.gulir_terakhir < JEDA_GULIR;
+        if masih {
+            self.sisa = self.lama_utuh(nama, 0);
+        }
+        masih
     }
 
     /// Roda diputar sebanyak `putaran`; positif berarti ke bawah. Badannya ikut meregang ke atas atau
@@ -105,8 +115,9 @@ mod tests {
         p.atur_suasana(Suasana::Panas, true);
         p.jendela_dibuka();
         p.kabari(Laporan::Sukses);
+        let nama = ekspresi(&p);
         for _ in 0..1_000 {
-            assert!(FILE_DATANG.contains(&ekspresi(&p)), "menunggu terus");
+            assert_eq!(ekspresi(&p), nama, "menunggu terus");
             p.maju(POTONGAN);
         }
         p.file_dilepas();
@@ -145,7 +156,7 @@ mod tests {
         }
         let nama = ekspresi(&p);
         assert!(SAAT_DIGULIR.contains(&nama));
-        for _ in 0..20 {
+        for _ in 0..500 {
             p.digulir(1.0);
             p.maju(Duration::from_millis(20));
             assert_eq!(ekspresi(&p), nama);
