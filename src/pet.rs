@@ -3,6 +3,7 @@
 
 mod bermain;
 mod ganggu;
+mod suasana;
 
 use std::{
     collections::HashMap,
@@ -15,6 +16,7 @@ use crate::{
     sprite::{Frame, Karakter},
 };
 use bermain::{Pijakan, Rencana};
+pub use suasana::Suasana;
 
 /// Laju jalan, dalam piksel sprite per detik. Animasi `walk` memundurkan telapak kaki 1 piksel tiap
 /// 45 ms, jadi pet harus maju secepat itu supaya kakinya tidak tampak meluncur.
@@ -338,6 +340,13 @@ pub struct Pet {
     kursor_x: Option<f64>,
     /// Pengguna mendatangi pet selama diganggu.
     ditanggapi: bool,
+    /// Suasana yang sedang berlangsung.
+    suasana: Vec<Suasana>,
+    /// Baterai lemah belum diberitahukan ke pengguna.
+    perlu_lapor: bool,
+    /// Pet datang untuk melapor, bukan untuk mengganggu.
+    melapor: bool,
+    dicas: Option<bool>,
     dinding_kanan: bool,
     /// Babak bermain yang tersisa.
     sisa_main: u32,
@@ -395,6 +404,10 @@ impl Pet {
             menuju_ganggu: Duration::ZERO,
             kursor_x: None,
             ditanggapi: false,
+            suasana: Vec::new(),
+            perlu_lapor: false,
+            melapor: false,
+            dicas: None,
             dinding_kanan: false,
             sisa_main: 0,
             tembus: None,
@@ -817,6 +830,7 @@ impl Pet {
         let t = self.waktu.as_secs_f64();
         let dasar = match self.keadaan {
             Tidur(_) => ayun(0.05, 3.6, t),
+            Ekspresi(nama) if let Some((regang, _)) = suasana::gerak(nama, self.lama) => regang,
             Diam | Ekspresi(_) | Mendarat(_) | Tampil(_) => ayun(0.03, 2.6, t),
             MainBar(_) | DiAtasBar(_) | Bertengger(_) | SelesaiGanggu(_) => ayun(0.03, 2.0, t),
             Mengganggu(nama) => self.regang_ganggu(nama),
@@ -865,6 +879,7 @@ impl Pet {
                 (self.lama / AYUNAN_GANTUNG * std::f64::consts::TAU).sin() * 3.5
             }
             Keadaan::Mengganggu(nama) => self.condong_ganggu(nama),
+            Keadaan::Ekspresi(nama) => suasana::gerak(nama, self.lama).map_or(0.0, |g| g.1),
             _ => 0.0,
         }
     }
@@ -879,7 +894,8 @@ impl Pet {
         !matches!(
             self.keadaan,
             Diam | Ekspresi(_) | Tidur(_) | Mendarat(_) | Tampil(_)
-        ) || self.tembus.is_some()
+        ) || matches!(self.keadaan, Ekspresi(n) if suasana::gerak(n, 0.0).is_some())
+            || self.tembus.is_some()
             || self.kenyal.bergerak(0.0)
             || self.condong.bergerak(self.tujuan_condong())
     }
@@ -1080,7 +1096,7 @@ impl Pet {
     }
 
     fn pilih_kegiatan(&mut self) {
-        if self.coba_bermain() || self.coba_mengganggu() {
+        if self.coba_bermain() || self.coba_mengganggu() || self.coba_suasana() {
             return;
         }
         if !self.jeda_intip.is_zero()
@@ -1673,7 +1689,16 @@ mod tests {
             ganggu::SAAT_MENGGANGGU,
             ganggu::SAAT_DITANGGAPI,
             ganggu::SAAT_DICUEKIN,
-        ] {
+            suasana::SAAT_DICAS,
+            suasana::SAAT_DICABUT,
+            suasana::LAPOR_BATERAI,
+        ]
+        .into_iter()
+        .chain(
+            Suasana::SEMUA
+                .iter()
+                .flat_map(|s| [s.mulai(), s.selama(), s.selesai()]),
+        ) {
             assert!(pilihan.len() >= 3, "{pilihan:?}");
             for nama in pilihan {
                 assert!(p.karakter().punya(nama), "{nama}");

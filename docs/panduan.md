@@ -2,7 +2,7 @@
 
 Pet pixel art yang hidup di desktop Hyprland dan bereaksi ke kondisi PC. Ditulis dengan Rust.
 
-Status: prototipe. Robot kucing berjalan-jalan di tepi bawah layar, di atas wallpaper dan di belakang semua jendela, sambil berganti ekspresi. Sesekali ia muncul sebentar di depan jendela: mengintip, memanjat, turun dengan payung, atau keluar dari pintu atau portal. Belum bereaksi ke CPU, RAM, atau baterai.
+Status: prototipe. Robot kucing berjalan-jalan di tepi bawah layar, di atas wallpaper dan di belakang semua jendela, sambil berganti ekspresi. Sesekali ia muncul sebentar di depan jendela: mengintip, memanjat, turun dengan payung, atau keluar dari pintu atau portal. Ia bereaksi ke CPU, RAM, dan baterai.
 
 ```sh
 cargo run --release               # hentikan dengan Ctrl+C
@@ -47,6 +47,17 @@ Rata-rata tiap 10 menit (`--ganggu <detik>`, `0` = mati), selagi Anda aktif di w
 - **Biarkan saja**: ia kesal atau lesu, lalu pulang sendiri setelah beberapa detik.
 
 Ia tidak menggerakkan kursor, tidak mengambil fokus, dan klik tetap diteruskan ke jendela. Ia tidak mengganggu saat ada aplikasi layar penuh atau saat PC ditinggal. Di luar Hyprland letak kursor tidak diketahui, jadi ia muncul di tempat acak dan selalu merasa dicuekin.
+
+## Kondisi PC
+
+| Kondisi | Reaksi pet |
+|---|---|
+| CPU di atas 85% selama 10 detik | kepanasan: berkipas, menyeka keringat, telinganya berasap; lega setelah CPU turun |
+| RAM di atas 90% | kekenyangan: perutnya buncit, cegukan |
+| Baterai 20% ke bawah | lemas, dan sekali muncul di depan jendela untuk memberi tahu |
+| Charger dipasang atau dicabut | berenergi, atau kebingungan |
+
+Angkanya dibaca tiap 2 detik dari `/proc` dan `/sys`, jadi ini juga jalan di luar Hyprland.
 
 ## Karakter
 

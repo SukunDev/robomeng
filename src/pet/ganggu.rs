@@ -5,7 +5,7 @@
 
 use std::{f64::consts::TAU, time::Duration};
 
-use super::{Keadaan, Pet, SELAMANYA, bermain::Rencana};
+use super::{Keadaan, Pet, SELAMANYA, bermain::Rencana, suasana::LAPOR_BATERAI};
 
 const LOMPAT: &str = "ganggu-heboh";
 const LEDEK: &str = "ganggu-ledek";
@@ -64,6 +64,13 @@ impl Pet {
             return false;
         }
         self.menuju_ganggu = self.acak.sekitar(self.jeda_ganggu);
+        let tujuan = self.tempat_dekat_kursor();
+        self.berangkat(Rencana::Ganggu, tujuan);
+        true
+    }
+
+    /// Letak di sekitar kursor, atau di mana saja bila kursornya tidak diketahui.
+    pub(super) fn tempat_dekat_kursor(&mut self) -> f64 {
         let tujuan = match self.kursor_x {
             Some(x) => {
                 let geser = self.acak.antara(0, SEKITAR_KURSOR * 2) as f64 - SEKITAR_KURSOR as f64;
@@ -71,19 +78,23 @@ impl Pet {
             }
             None => self.acak.antara(0, self.batas as u64) as f64,
         };
-        self.berangkat(Rencana::Ganggu, tujuan.clamp(0.0, self.batas));
-        true
+        tujuan.clamp(0.0, self.batas)
     }
 
     /// Pet sudah muncul di depan jendela.
-    pub(super) fn mulai_mengganggu(&mut self) {
+    pub(super) fn mulai_mengganggu(&mut self, melapor: bool) {
+        self.melapor = melapor;
         self.ditanggapi = false;
         self.sisa_main = 1 + self.acak.antara(0, 1) as u32;
         self.ganggu_lagi();
     }
 
     fn ganggu_lagi(&mut self) {
-        let nama = self.pilih(SAAT_MENGGANGGU);
+        let nama = self.pilih(if self.melapor {
+            LAPOR_BATERAI
+        } else {
+            SAAT_MENGGANGGU
+        });
         self.ganti(Keadaan::Mengganggu(nama), self.lama_utuh(nama, 2_000));
         self.kenyal.laju = -2.5;
     }

@@ -1,6 +1,7 @@
 mod dunia;
 mod hyprland;
 mod layar;
+mod pc;
 mod pet;
 mod sprite;
 

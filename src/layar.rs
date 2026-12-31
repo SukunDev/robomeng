@@ -74,7 +74,7 @@ use smithay_client_toolkit::{
 
 use crate::{
     dunia::{Dunia, Jendela},
-    hyprland,
+    hyprland, pc,
     pet::{Arah, Pet, Tembus},
     sprite::{Letak, SudutBulat, Tirai, lukis, tembuskan},
 };
@@ -275,6 +275,7 @@ pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dy
         .flatten();
     pantau_kursor(&event_loop.handle())?;
     pantau_jendela(&event_loop.handle())?;
+    pantau_pc(&event_loop.handle())?;
 
     while !layar.selesai {
         event_loop.dispatch(layar.tunggu(), &mut layar)?;
@@ -374,6 +375,18 @@ fn pantau_jendela(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
             }
         }
         TimeoutAction::ToDuration(JEDA_DUNIA)
+    })?;
+    Ok(())
+}
+
+/// Periksa CPU, RAM, dan baterai secara berkala.
+fn pantau_pc(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    let mut pemantau = pc::Pemantau::baru();
+    handle.insert_source(Timer::immediate(), move |_, _, layar| {
+        let kondisi = pemantau.periksa();
+        layar.maju();
+        layar.pet.perbarui_kondisi(kondisi);
+        TimeoutAction::ToDuration(pc::JEDA_PERIKSA)
     })?;
     Ok(())
 }
