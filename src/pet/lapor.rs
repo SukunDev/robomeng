@@ -60,7 +60,8 @@ impl Pet {
     pub fn kabari(&mut self, l: Laporan) {
         self.antre_lapor(l);
         let tidur = matches!(self.keadaan, Keadaan::Tidur(_));
-        if self.bisa_bereaksi() && !tidur && self.tingkat_klik.is_none() {
+        let sibuk = tidur || self.tingkat_klik.is_some() || self.makan.is_some();
+        if self.bisa_bereaksi() && !sibuk {
             self.coba_lapor();
         }
     }

@@ -48,6 +48,7 @@ impl Pet {
             return;
         }
         match self.keadaan {
+            _ if self.naik >= self.langit + f64::from(self.karakter.tinggi) => self.lenyap(),
             _ if self.bertumpu() => self.lepas_pijakan(0.0),
             Keadaan::Memanjat { .. } | Keadaan::DiAtasBar(_) | Keadaan::Merosot => {
                 let arah = if self.dinding_kanan { -1.0 } else { 1.0 };
@@ -90,6 +91,7 @@ impl Pet {
         self.rencana = None;
         self.pindah = None;
         self.tetap_di_belakang = false;
+        self.pijakan = None;
         self.pakai_warna_baru();
         self.naik = 0.0;
         self.turun = f64::from(self.karakter.tinggi) * 1.4;

@@ -81,7 +81,7 @@ impl Pet {
 mod tests {
     use super::*;
     use crate::{
-        pet::{Keadaan, POTONGAN, Suasana},
+        pet::{Keadaan, Laporan, POTONGAN, Suasana},
         sprite::Karakter,
     };
 
@@ -103,6 +103,8 @@ mod tests {
         let mut p = pet();
         p.file_datang();
         p.atur_suasana(Suasana::Panas, true);
+        p.jendela_dibuka();
+        p.kabari(Laporan::Sukses);
         for _ in 0..1_000 {
             assert!(FILE_DATANG.contains(&ekspresi(&p)), "menunggu terus");
             p.maju(POTONGAN);

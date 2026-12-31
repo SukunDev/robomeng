@@ -788,7 +788,8 @@ impl Pet {
             self.x = self.x.clamp(0.0, self.batas);
             g.vx *= -0.5;
         }
-        if self.naik > self.langit {
+        // Yang memang datang dari atas layar dibiarkan jatuh dari sana.
+        if self.naik > self.langit && g.vy > 0.0 {
             self.naik = self.langit;
             g.vy = 0.0;
         }

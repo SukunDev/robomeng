@@ -73,6 +73,9 @@ impl Pet {
                     // Jendelanya bisa menyempit.
                     let ruang = (j.lebar - f64::from(self.karakter.lebar)).max(0.0);
                     p.geser = p.geser.clamp(0.0, ruang);
+                    if let Keadaan::JalanDiTepi { tujuan, .. } = &mut self.keadaan {
+                        *tujuan = tujuan.clamp(0.0, ruang);
+                    }
                 }
                 self.pijakan = Some(p);
                 // Jendelanya digeser: ikut terbawa.
@@ -103,7 +106,7 @@ impl Pet {
             self.keadaan,
             Keadaan::Diam | Keadaan::Ekspresi(_) | Keadaan::Jalan { .. }
         );
-        if santai && !self.tertutup_di_sini() {
+        if santai && self.makan.is_none() && !self.tertutup_di_sini() {
             self.bereaksi(pilihan, 0);
         }
     }
@@ -273,6 +276,15 @@ impl Pet {
         }
     }
 
+    /// Apakah di atas jendela ini ada ruang untuk berdiri, bukan hanya duduk atau bergantung.
+    fn muat_berdiri(&self) -> bool {
+        let tinggi = f64::from(self.karakter.tinggi);
+        let jendela = self.pijakan.filter(|p| !p.gantung);
+        jendela
+            .and_then(|p| self.dunia.cari(p.id))
+            .is_some_and(|j| j.atas - tinggi + BARIS_KAKI <= self.langit)
+    }
+
     /// Berjalan ke arah yang ruangnya lebih lapang. `false` bila jendelanya terlalu sempit.
     fn jalan_di_tepi(&mut self) -> bool {
         let Some(p) = self.pijakan else {
@@ -390,7 +402,7 @@ impl Pet {
             }
             Keadaan::Bertengger(_) if self.sisa_main > 0 => {
                 self.sisa_main -= 1;
-                if self.bergantung() || self.acak.antara(0, 99) < 35 {
+                if !self.muat_berdiri() || self.acak.antara(0, 99) < 35 {
                     self.bertengger();
                 } else {
                     let nama = self.pilih(BERDIRI);
@@ -562,6 +574,66 @@ mod tests {
         sampai(&mut p, |p| matches!(p.keadaan, Keadaan::JalanDiTepi { .. }));
         p.perbarui_dunia(Dunia::default());
         assert!(matches!(p.keadaan, Keadaan::Jatuh(_)), "jendelanya ditutup");
+    }
+
+    #[test]
+    fn jendela_menyempit_saat_pet_berjalan_di_tepinya() {
+        let mut p = pet(Dunia {
+            jendela: vec![jendela(7, 150.0)],
+            ..Dunia::default()
+        });
+        sampai(&mut p, |p| matches!(p.keadaan, Keadaan::JalanDiTepi { .. }));
+        let mut sempit = jendela(7, 150.0);
+        sempit.lebar = 60.0;
+        let mulai = p.waktu;
+        while matches!(p.keadaan, Keadaan::JalanDiTepi { .. }) {
+            p.perbarui_dunia(Dunia {
+                jendela: vec![sempit],
+                ..Dunia::default()
+            });
+            p.maju(Duration::from_millis(150));
+            assert!(
+                p.waktu - mulai < Duration::from_secs(8),
+                "tidak pernah sampai"
+            );
+        }
+    }
+
+    #[test]
+    fn hanya_duduk_bila_ruangnya_tidak_cukup_untuk_berdiri() {
+        let mut p = pet(Dunia {
+            jendela: vec![jendela(7, LANGIT + 3.0)],
+            ..Dunia::default()
+        });
+        for _ in 0..60_000 {
+            p.maju(POTONGAN);
+            p.beri_tahu_tertutup(true);
+            assert!(!matches!(p.keadaan, Keadaan::DiTepi(_)));
+        }
+    }
+
+    #[test]
+    fn dilepas_dari_atas_layar_jatuh_tanpa_melompat() {
+        for sembunyi in [false, true] {
+            for ms in [0, 40, 100, 200, 350] {
+                let mut p = pet(Dunia {
+                    jendela: vec![jendela(7, 150.0)],
+                    ..Dunia::default()
+                });
+                sampai(&mut p, |p| p.keadaan == Keadaan::TurunKeTepi);
+                p.maju(Duration::from_millis(ms));
+                if sembunyi {
+                    p.sembunyikan();
+                } else {
+                    p.perbarui_dunia(Dunia::default());
+                }
+                while matches!(p.keadaan, Keadaan::Jatuh(_)) {
+                    let naik = p.naik();
+                    p.maju(POTONGAN);
+                    assert!((p.naik() - naik).abs() < 9.5, "{ms} ms: melompat");
+                }
+            }
+        }
     }
 
     #[test]
