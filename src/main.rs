@@ -41,7 +41,7 @@ Pemakaian: robomeng [opsi]
                        info (jam, lalu baterai, CPU, dan RAM),
                        sukses atau gagal (kabar pekerjaan, misalnya build),
                        atau \"coba <reaksi>\": ganggu, main, kejar, panas, kenyang, lemas, musik,
-                       koding, gambar, game, baca, malam, pesta
+                       koding, gambar, game, baca, malam, pesta, putus
   --bantuan            tampilkan bantuan ini
 
 Opsi yang sama bisa ditulis di ~/.config/robomeng/robomeng.conf, misalnya `ganggu = 0`.

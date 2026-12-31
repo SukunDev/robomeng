@@ -73,6 +73,7 @@ fn kejadian(p: &mut Pet, a: &mut Acak, kursor: &mut (f64, f64)) -> bool {
             cpu_sibuk: ya(a),
             ram_penuh: ya(a),
             baterai_lemah: ya(a),
+            jaringan_putus: ya(a),
             dicas: Some(ya(a)),
         }),
         16 => p.atur_musik(ya(a)),

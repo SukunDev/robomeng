@@ -78,6 +78,9 @@ const KEGIATAN_SANTAI: &[&str] = &[
     "santai-kupu",
     "santai-siram",
     "santai-senam",
+    "santai-pancing",
+    "santai-layang",
+    "santai-harta",
 ];
 // Tiap interaksi punya beberapa animasi yang dipilih acak; lihat aturan di CLAUDE.md.
 const SAAT_DIKLIK: &[&str] = &["senang", "tertawa", "kedip-mata"];

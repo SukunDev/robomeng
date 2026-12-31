@@ -67,6 +67,7 @@ Ia tidak menggerakkan kursor, tidak mengambil fokus, dan klik tetap diteruskan k
 | CPU di atas 85% selama 10 detik | kepanasan: berkipas, menyeka keringat, telinganya berasap; lega setelah CPU turun |
 | RAM di atas 90% | kekenyangan: perutnya buncit, cegukan |
 | Baterai 20% ke bawah | lemas, dan sekali muncul di depan jendela untuk memberi tahu |
+| Kabel dan Wi-Fi tidak tersambung | mengangkat antena, mukanya bersemut, atau bermain lompat kaktus; senang saat tersambung lagi |
 | Charger dipasang atau dicabut | berenergi, atau kebingungan |
 
 Angkanya dibaca tiap 2 detik dari `/proc` dan `/sys`, jadi ini juga jalan di luar Hyprland.
@@ -116,7 +117,7 @@ robomeng --kirim "warna hitam"  # krem, hitam, oranye, abu, mint, merah-muda
 robomeng --kirim "ingatkan 25"  # 25 menit lagi; 90d = detik, 2j = jam, batal = hapus semua
 robomeng --kirim info           # sama dengan klik kanan
 robomeng --kirim sukses         # atau gagal: pet muncul di depan dan mengabarkannya
-robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, kejar, panas, kenyang, lemas, musik, koding, gambar, game, baca, malam, pesta
+robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, kejar, panas, kenyang, lemas, musik, koding, gambar, game, baca, malam, pesta, putus
 ```
 
 Selain `ganggu`, `main`, dan `kejar`, reaksi menyala sampai dikirim sekali lagi. Pasang `robomeng --kirim ganti` di tombol pintas compositor untuk menyembunyikan pet dengan cepat.

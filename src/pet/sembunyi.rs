@@ -33,6 +33,7 @@ impl Coba {
             "baca" => Self::Suasana(Suasana::Kerja(Kegiatan::Membaca)),
             "malam" => Self::Suasana(Suasana::Larut),
             "pesta" => Self::Suasana(Suasana::Pesta),
+            "putus" => Self::Suasana(Suasana::JaringanPutus),
             "lemas" => Self::Suasana(Suasana::BateraiLemah),
             _ => return None,
         })

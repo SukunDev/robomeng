@@ -16,6 +16,7 @@ pub enum Suasana {
     Panas,
     Kenyang,
     Musik,
+    JaringanPutus,
     /// Meniru yang sedang dikerjakan pengguna.
     Kerja(Kegiatan),
     Larut,
@@ -41,7 +42,7 @@ const PELUANG_TEMAN: u64 = 40;
 
 impl Suasana {
     #[cfg(test)]
-    pub(super) const SEMUA: [Self; 10] = [
+    pub(super) const SEMUA: [Self; 11] = [
         Self::BateraiLemah,
         Self::Panas,
         Self::Kenyang,
@@ -52,12 +53,16 @@ impl Suasana {
         Self::Kerja(Kegiatan::Membaca),
         Self::Larut,
         Self::Pesta,
+        Self::JaringanPutus,
     ];
 
     /// Suasana yang mendesak lebih sering ditampilkan daripada yang hanya
     /// menemani.
     pub(super) fn mendesak(&self) -> bool {
-        !matches!(self, Self::Kerja(_) | Self::Larut | Self::Pesta)
+        !matches!(
+            self,
+            Self::Kerja(_) | Self::Larut | Self::Pesta | Self::JaringanPutus
+        )
     }
 
     pub(super) fn mulai(self) -> &'static [&'static str] {
@@ -65,6 +70,7 @@ impl Suasana {
             Self::BateraiLemah => &["lemas-oleng", "sedih", "lemas-baterai"],
             Self::Panas => &["panas-sadar", "panas-ngebul", "panas"],
             Self::Kenyang => &["kenyang-sendawa", "kenyang-buncit", "kenyang-cegukan"],
+            Self::JaringanPutus => &["putus-semut", "putus-antena", "tutup-cari"],
             Self::Musik => &["musik-pasang", "musik-dengar", "musik-jentik"],
             Self::Kerja(_) => &["kerja-lirik", "kerja-ikut", "kerja-siap"],
             Self::Larut => &["ngantuk-nguap", "malam-jam", "ngantuk-angguk"],
@@ -78,6 +84,7 @@ impl Suasana {
             Self::Panas => &["panas-kipas", "panas-lap", "panas-megap", "panas-ngebul"],
             Self::Kenyang => &["kenyang-elus", "kenyang-cegukan", "kenyang-buncit"],
             Self::Musik => JOGET,
+            Self::JaringanPutus => &["putus-dino", "putus-antena", "putus-semut"],
             Self::Larut => &["malam-selimut", "malam-bantal", "malam-jam"],
             Self::Pesta => &["pesta-topi", "pesta-terompet", "pesta-api"],
             Self::Kerja(k) => match k {
@@ -94,6 +101,7 @@ impl Suasana {
             Self::BateraiLemah => SAAT_DICAS,
             Self::Panas => &["panas-lega", "panas-minum", "bangun-regang"],
             Self::Kenyang => &["kenyang-kempis", "tertawa", "bangun-regang"],
+            Self::JaringanPutus => &["sambung-sinyal", "tertawa", "sukses-jempol"],
             Self::Musik => &["musik-lepas", "musik-bungkuk", "musik-lagi"],
             Self::Kerja(_) => &["kerja-beres", "bangun-regang", "tutup-dadah"],
             Self::Larut => &["bangun-regang", "berbinar", "tutup-dadah"],
@@ -110,6 +118,7 @@ impl Pet {
         self.atur_suasana(Suasana::Panas, k.cpu_sibuk);
         self.atur_suasana(Suasana::Kenyang, k.ram_penuh);
         self.atur_suasana(Suasana::BateraiLemah, k.baterai_lemah);
+        self.atur_suasana(Suasana::JaringanPutus, k.jaringan_putus);
         match (dicas_lalu, k.dicas) {
             // Bila tadinya lemah, akhir suasananya sudah menampilkan ini.
             (Some(false), Some(true)) if !tadi_lemah => self.bereaksi_santai(SAAT_DICAS),

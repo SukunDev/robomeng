@@ -1,4 +1,4 @@
-//! Keadaan PC: CPU, RAM, dan baterai. Hanya membaca angka dari `/proc` dan `/sys`.
+//! Keadaan PC: CPU, RAM, baterai, dan sambungan jaringan. Hanya membaca angka dari `/proc` dan `/sys`.
 
 use std::{fs, path::PathBuf, time::Duration};
 
@@ -8,6 +8,8 @@ pub const JEDA_PERIKSA: Duration = Duration::from_secs(2);
 /// Batas nyala dan padamnya berbeda, supaya pet tidak berganti-ganti saat angkanya di sekitar batas.
 const CPU_SIBUK: Ambang = Ambang::baru(0.85, 0.6, 5, 4);
 const RAM_PENUH: Ambang = Ambang::baru(0.9, 0.82, 3, 3);
+/// Berapa kali berturut-turut terlihat putus; Wi-Fi yang berpindah titik akses tidak dihitung.
+const KALI_PUTUS: u32 = 4;
 const BATERAI_LEMAH: f64 = 0.2;
 const BATERAI_PULIH: f64 = 0.25;
 
@@ -16,6 +18,8 @@ pub struct Kondisi {
     pub cpu_sibuk: bool,
     pub ram_penuh: bool,
     pub baterai_lemah: bool,
+    /// Kabel dan Wi-Fi sama-sama tidak tersambung.
+    pub jaringan_putus: bool,
     /// `None` bila PC tidak punya baterai.
     pub dicas: Option<bool>,
 }
@@ -68,6 +72,7 @@ pub struct Pemantau {
     cpu_lalu: Option<(u64, u64)>,
     hitung_cpu: u32,
     hitung_ram: u32,
+    hitung_putus: u32,
     baterai: Option<PathBuf>,
 }
 
@@ -86,7 +91,14 @@ impl Pemantau {
             let persen: f64 = isi("capacity")?.trim().parse().ok()?;
             Some((persen / 100.0, isi("status")?.trim() != "Discharging"))
         });
+        self.olah_jaringan(tersambung());
         self.olah(&baca("/proc/stat"), &baca("/proc/meminfo"), baterai)
+    }
+
+    fn olah_jaringan(&mut self, tersambung: Option<bool>) {
+        let putus = tersambung == Some(false);
+        self.hitung_putus = if putus { self.hitung_putus + 1 } else { 0 };
+        self.kondisi.jaringan_putus = self.hitung_putus >= KALI_PUTUS;
     }
 
     fn olah(&mut self, stat: &str, meminfo: &str, baterai: Option<(f64, bool)>) -> Kondisi {
@@ -131,6 +143,18 @@ fn cari_baterai() -> Option<PathBuf> {
             // `Device` berarti baterai mouse, headset, dan sejenisnya.
             isi("type").trim() == "Battery" && isi("scope").trim() != "Device"
         })
+}
+
+/// Apakah ada perangkat jaringan sungguhan yang tersambung. Yang maya, misalnya milik Docker,
+/// diabaikan. `None` bila tidak ada perangkatnya.
+fn tersambung() -> Option<bool> {
+    let perangkat = fs::read_dir("/sys/class/net").ok()?.flatten();
+    let fisik = perangkat
+        .map(|e| e.path())
+        .filter(|p| p.join("device").exists());
+    fisik
+        .map(|p| fs::read_to_string(p.join("operstate")).is_ok_and(|s| s.trim() == "up"))
+        .reduce(|a, b| a || b)
 }
 
 fn waktu_cpu(stat: &str) -> Option<(u64, u64)> {
@@ -183,6 +207,20 @@ mod tests {
             "di antara batas"
         );
         assert_eq!(beban(&mut p, &mut w, 20, 4).last(), Some(&false));
+    }
+
+    #[test]
+    fn jaringan_putus_sebentar_diabaikan() {
+        let mut p = Pemantau::default();
+        let mut lihat = |t, kali| {
+            (0..kali).for_each(|_| p.olah_jaringan(t));
+            p.kondisi.jaringan_putus
+        };
+        assert!(!lihat(Some(false), 3));
+        assert!(!lihat(Some(true), 1));
+        assert!(lihat(Some(false), 4));
+        assert!(!lihat(Some(true), 1));
+        assert!(!lihat(None, 10), "PC tanpa perangkat jaringan");
     }
 
     #[test]
