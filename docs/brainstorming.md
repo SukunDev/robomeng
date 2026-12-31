@@ -18,7 +18,8 @@ Karakter kecil bergaya pixel art yang hidup di layar dan bereaksi ke kondisi PC 
 - Ke depan karakternya bisa dipilih supaya tidak bosan. Gaya yang diincar: chibi, imut, anime.
 - Ukuran kanvas karakter: 32x32, 64x64, dan 128x128 piksel. Sekarang pakai 32x32 dulu.
 
-- Pet bermain dengan bar dan tepi jendela, jarang (rata-rata tiap 5 menit). Berikutnya: aksesori sesuai aplikasi dan joget musik, lalu baterai, notifikasi, dan CPU.
+- Pet bermain dengan bar dan tepi jendela, jarang (rata-rata tiap 5 menit). Sudah dibuat 2026-12-31 di cabang `rnd/reaksi-pc`: meniru aplikasi yang dipakai, joget musik, baterai, CPU, RAM, waktu, pengingat, kabar build, warna bulu, dan berjalan di tepi jendela.
+- Notifikasi tidak dibuat: menyadapnya lewat D-Bus berarti menerima isinya juga, dan pet tidak boleh membaca isi notifikasi.
 - Tiap interaksi punya paling sedikit 3 animasi. Aturan lengkapnya di `CLAUDE.md`.
 
 ## Usulan, belum diputuskan
@@ -76,7 +77,7 @@ Lanjut ke fitur lain hanya bila versi ini sudah terasa hidup.
 - Sprite diekspor dari Aseprite sebagai spritesheet PNG dan data JSON, lalu diperbesar dengan kelipatan bulat supaya piksel tetap tajam.
 - Pet harus ringan. Target angka CPU dan RAM ditentukan setelah prototipe pertama.
 
-Prototipe 2026-12-31 memakai `smithay-client-toolkit`. Animasi `idle`, `walk`, `intip`, ekspresi, seret, jatuh, dan mendarat sudah jadi (41 animasi). Pet bereaksi terhadap klik, usapan, seretan, kursor, dan idle. Riset interaksi ada di [interaksi.md](interaksi.md). Hasil uji di sway headless 1280x720: memori sekitar 5 MB dan CPU rata-rata di bawah 1%. Gerakan dihitung per piksel layar dan mengikuti refresh monitor.
+Prototipe 2026-12-31 memakai `smithay-client-toolkit`. Animasi `idle`, `walk`, `intip`, ekspresi, seret, jatuh, dan mendarat sudah jadi (41 animasi saat itu). Pet bereaksi terhadap klik, usapan, seretan, kursor, dan idle. Riset interaksi ada di [interaksi.md](interaksi.md). Hasil uji di sway headless 1280x720: memori sekitar 5 MB dan CPU rata-rata di bawah 1%. Gerakan dihitung per piksel layar dan mengikuti refresh monitor.
 
 ## Pertanyaan terbuka
 

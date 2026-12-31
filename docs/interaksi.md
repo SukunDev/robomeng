@@ -1,6 +1,6 @@
 # Riset interaksi
 
-Tanggal: 2026-12-31. Acuan: kode sumber Hyprland v0.57.2, spesifikasi protokol Wayland, dan SCTK 0.21.1. Sudah dibuat: klik, usap, seret, lempar, mata mengikuti kursor, dan tidur saat idle; diuji di sway headless dengan penunjuk virtual, fokus keyboard tidak berpindah. Belum diuji di Hyprland. Seret file belum dibuat.
+Tanggal: 2026-12-31. Acuan: kode sumber Hyprland v0.57.2, spesifikasi protokol Wayland, dan SCTK 0.21.1. Sudah dibuat: klik, usap, seret, lempar, mata mengikuti kursor, dan tidur saat idle; diuji di sway headless dengan penunjuk virtual, fokus keyboard tidak berpindah. Seret file dan putaran roda ditambahkan kemudian dan diuji dengan cara yang sama; file-nya hanya dikenali tipenya, isinya tidak diminta.
 
 ## Kesimpulan
 

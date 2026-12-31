@@ -4,7 +4,11 @@ use std::{collections::HashMap, error::Error, fs, io::Cursor, path::Path, time::
 
 use serde::Deserialize;
 
-use crate::pet::Tembus;
+use crate::{
+    aksesori::{Aksesori, Kepala},
+    pet::Tembus,
+    warna::Warna,
+};
 
 /// Satu gambar siap tampil: ARGB8888 premultiplied, urutan byte B, G, R, A.
 pub struct Frame {
@@ -17,6 +21,12 @@ pub struct Karakter {
     pub tinggi: u32,
     frame: Vec<Frame>,
     animasi: HashMap<String, (usize, usize)>,
+    warna: Warna,
+    /// Letak kepala tiap frame; kosong bila karakternya tidak menyediakannya.
+    kepala: Vec<Option<Kepala>>,
+    aksesori: Aksesori,
+    /// Piksel asli di balik aksesori: nomor frame, letak bytenya, dan warnanya.
+    tertutup: Vec<(u32, u32, [u8; 4])>,
 }
 
 #[derive(Deserialize)]
@@ -55,22 +65,39 @@ struct Tag {
 impl Karakter {
     /// Karakter bawaan yang ikut tertanam di program.
     pub fn bawaan() -> Result<Self, Box<dyn Error>> {
-        Self::dari_data(
+        let mut k = Self::dari_data(
             include_bytes!("../assets/karakter/robot-kucing/sprite.png"),
             include_str!("../assets/karakter/robot-kucing/sprite.json"),
-        )
+        )?;
+        k.letakkan_kepala(include_str!("../assets/karakter/robot-kucing/kepala.json"))?;
+        Ok(k)
     }
 
-    /// Folder berisi `sprite.png` dan `sprite.json`.
+    fn letakkan_kepala(&mut self, json: &str) -> Result<(), Box<dyn Error>> {
+        self.kepala = serde_json::from_str(json)?;
+        if self.kepala.len() != self.frame.len() {
+            return Err("isi kepala.json tidak sebanyak frame".into());
+        }
+        if self.kepala.iter().flatten().any(|k| k.2 < 1) {
+            return Err("lebar kepala di kepala.json tidak boleh nol".into());
+        }
+        Ok(())
+    }
+
+    /// Folder berisi `sprite.png` dan `sprite.json`, dan `kepala.json` bila bisa memakai aksesori.
     pub fn dari_folder(folder: &Path) -> Result<Self, Box<dyn Error>> {
         let baca = |nama: &str| {
             let path = folder.join(nama);
             fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))
         };
-        Self::dari_data(
+        let mut k = Self::dari_data(
             &baca("sprite.png")?,
             std::str::from_utf8(&baca("sprite.json")?)?,
-        )
+        )?;
+        if folder.join("kepala.json").exists() {
+            k.letakkan_kepala(std::str::from_utf8(&baca("kepala.json")?)?)?;
+        }
+        Ok(k)
     }
 
     fn dari_data(gambar: &[u8], json: &str) -> Result<Self, Box<dyn Error>> {
@@ -139,7 +166,54 @@ impl Karakter {
             tinggi,
             frame,
             animasi,
+            warna: Warna::default(),
+            kepala: Vec::new(),
+            aksesori: Aksesori::default(),
+            tertutup: Vec::new(),
         })
+    }
+
+    /// Ganti warna bulunya. Karakter yang tidak memakai palet robot kucing tidak berubah.
+    pub fn warnai(&mut self, baru: Warna) {
+        // Yang di balik aksesori juga harus ikut berganti.
+        let aksesori = self.aksesori;
+        self.pasang(Aksesori::Tidak);
+        for f in &mut self.frame {
+            self.warna.tukar(baru, &mut f.piksel);
+        }
+        self.warna = baru;
+        self.pasang(aksesori);
+    }
+
+    /// Pasang hiasan kepala, menggantikan yang lama.
+    pub fn pasang(&mut self, baru: Aksesori) {
+        for (n, i, asli) in self.tertutup.drain(..).rev() {
+            let i = i as usize;
+            self.frame[n as usize].piksel[i..i + 4].copy_from_slice(&asli);
+        }
+        self.aksesori = baru;
+        let (lebar, tinggi) = (self.lebar as i32, self.tinggi as i32);
+        for (n, kepala) in self.kepala.iter().enumerate() {
+            let Some(kepala) = kepala else {
+                continue;
+            };
+            for (x, y, warna) in baru.titik(*kepala) {
+                if !(0..lebar).contains(&x) || !(0..tinggi).contains(&y) {
+                    continue;
+                }
+                let i = ((y * lebar + x) * 4) as usize;
+                let p = &mut self.frame[n].piksel[i..i + 4];
+                self.tertutup
+                    .push((n as u32, i as u32, [p[0], p[1], p[2], p[3]]));
+                p.copy_from_slice(&warna);
+            }
+        }
+        self.tertutup.shrink_to_fit();
+    }
+
+    /// Warna mata yang terang dan yang redup, dalam urutan byte piksel.
+    pub fn warna_mata(&self) -> ([u8; 4], [u8; 4]) {
+        self.warna.mata()
     }
 
     pub fn punya(&self, animasi: &str) -> bool {
@@ -209,14 +283,43 @@ pub fn lukis(
     let tengah = f64::from(lebar * l.skala) / 2.0;
     let tumpuan = f64::from(l.tumpuan);
     let ke_sprite = |v: f64, batas: i32| {
-        let v = (v / f64::from(l.skala)).floor() as i32;
-        (0..batas).contains(&v).then_some(v as usize)
+        // Nilai negatif harus ditolak dulu, karena `as` membulatkannya ke nol.
+        let v = (v >= 0.0).then_some((v / f64::from(l.skala)) as i32)?;
+        (v < batas).then_some(v as usize)
     };
     // Kanvas bisa selebar layar; cukup periksa kolom yang mungkin terisi.
     let luas = lebar * l.skala / 2;
     let batas = |x: i32| x.clamp(0, lebar_kanvas as i32) as usize;
     let kolom = batas(l.x - luas)..batas(l.x + lebar * l.skala + luas);
     let (sin, cos) = l.sudut.radian().sin_cos();
+    let asal_kolom = |tegak_x: f64| {
+        let sx = ke_sprite(tengah + tegak_x / melebar, lebar)?;
+        Some(if l.cermin {
+            lebar as usize - 1 - sx
+        } else {
+            sx
+        })
+    };
+    if sin == 0.0 {
+        // Tegak: asal tiap kolom sama di semua baris. Ini yang paling sering terjadi.
+        let asal: Vec<_> = kolom
+            .clone()
+            .map(|x| asal_kolom(f64::from(x as i32 - l.x) + 0.5 - tengah))
+            .collect();
+        for (y, baris) in kanvas.chunks_exact_mut(lebar_kanvas * 4).enumerate() {
+            let dy = f64::from(y as i32 - l.y) + 0.5 - tumpuan;
+            let Some(sy) = ke_sprite(tumpuan + dy / regang, tinggi) else {
+                continue;
+            };
+            let piksel = &mut baris.as_chunks_mut::<4>().0[kolom.clone()];
+            for (p, sx) in piksel.iter_mut().zip(&asal) {
+                if let Some(sx) = sx {
+                    p.copy_from_slice(&sumber[(sy * lebar as usize + sx) * 4..][..4]);
+                }
+            }
+        }
+        return;
+    }
     for (y, baris) in kanvas.chunks_exact_mut(lebar_kanvas * 4).enumerate() {
         let dy = f64::from(y as i32 - l.y) + 0.5 - tumpuan;
         let piksel = &mut baris.as_chunks_mut::<4>().0[kolom.clone()];
@@ -231,13 +334,7 @@ pub fn lukis(
                 tegak_y -= tegak_x * sin * kunci;
             }
             let sy = ke_sprite(tumpuan + tegak_y / regang, tinggi);
-            let sx = ke_sprite(tengah + tegak_x / melebar, lebar);
-            if let (Some(sx), Some(sy)) = (sx, sy) {
-                let sx = if l.cermin {
-                    lebar as usize - 1 - sx
-                } else {
-                    sx
-                };
+            if let (Some(sx), Some(sy)) = (asal_kolom(tegak_x), sy) {
                 p.copy_from_slice(&sumber[(sy * lebar as usize + sx) * 4..][..4]);
             }
         }

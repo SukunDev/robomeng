@@ -134,6 +134,12 @@ fn baca_pemandangan(jendela: &str, monitor: &str) -> Option<Pemandangan> {
     })
 }
 
+/// Nama aplikasi yang sedang aktif. Judul jendelanya diabaikan.
+pub fn aplikasi_aktif(socket: &PathBuf) -> Option<String> {
+    let jendela: Value = serde_json::from_str(&tanya(socket, "j/activewindow")?).ok()?;
+    Some(jendela["class"].as_str()?.to_owned())
+}
+
 /// Socket yang mengabarkan kejadian.
 pub fn socket_kejadian() -> Option<PathBuf> {
     Some(socket()?.with_file_name(".socket2.sock"))
