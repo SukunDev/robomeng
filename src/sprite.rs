@@ -209,14 +209,43 @@ pub fn lukis(
     let tengah = f64::from(lebar * l.skala) / 2.0;
     let tumpuan = f64::from(l.tumpuan);
     let ke_sprite = |v: f64, batas: i32| {
-        let v = (v / f64::from(l.skala)).floor() as i32;
-        (0..batas).contains(&v).then_some(v as usize)
+        // Nilai negatif harus ditolak dulu, karena `as` membulatkannya ke nol.
+        let v = (v >= 0.0).then_some((v / f64::from(l.skala)) as i32)?;
+        (v < batas).then_some(v as usize)
     };
     // Kanvas bisa selebar layar; cukup periksa kolom yang mungkin terisi.
     let luas = lebar * l.skala / 2;
     let batas = |x: i32| x.clamp(0, lebar_kanvas as i32) as usize;
     let kolom = batas(l.x - luas)..batas(l.x + lebar * l.skala + luas);
     let (sin, cos) = l.sudut.radian().sin_cos();
+    let asal_kolom = |tegak_x: f64| {
+        let sx = ke_sprite(tengah + tegak_x / melebar, lebar)?;
+        Some(if l.cermin {
+            lebar as usize - 1 - sx
+        } else {
+            sx
+        })
+    };
+    if sin == 0.0 {
+        // Tegak: asal tiap kolom sama di semua baris. Ini yang paling sering terjadi.
+        let asal: Vec<_> = kolom
+            .clone()
+            .map(|x| asal_kolom(f64::from(x as i32 - l.x) + 0.5 - tengah))
+            .collect();
+        for (y, baris) in kanvas.chunks_exact_mut(lebar_kanvas * 4).enumerate() {
+            let dy = f64::from(y as i32 - l.y) + 0.5 - tumpuan;
+            let Some(sy) = ke_sprite(tumpuan + dy / regang, tinggi) else {
+                continue;
+            };
+            let piksel = &mut baris.as_chunks_mut::<4>().0[kolom.clone()];
+            for (p, sx) in piksel.iter_mut().zip(&asal) {
+                if let Some(sx) = sx {
+                    p.copy_from_slice(&sumber[(sy * lebar as usize + sx) * 4..][..4]);
+                }
+            }
+        }
+        return;
+    }
     for (y, baris) in kanvas.chunks_exact_mut(lebar_kanvas * 4).enumerate() {
         let dy = f64::from(y as i32 - l.y) + 0.5 - tumpuan;
         let piksel = &mut baris.as_chunks_mut::<4>().0[kolom.clone()];
@@ -231,13 +260,7 @@ pub fn lukis(
                 tegak_y -= tegak_x * sin * kunci;
             }
             let sy = ke_sprite(tumpuan + tegak_y / regang, tinggi);
-            let sx = ke_sprite(tengah + tegak_x / melebar, lebar);
-            if let (Some(sx), Some(sy)) = (sx, sy) {
-                let sx = if l.cermin {
-                    lebar as usize - 1 - sx
-                } else {
-                    sx
-                };
+            if let (Some(sx), Some(sy)) = (asal_kolom(tegak_x), sy) {
                 p.copy_from_slice(&sumber[(sy * lebar as usize + sx) * 4..][..4]);
             }
         }
