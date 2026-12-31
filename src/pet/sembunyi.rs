@@ -14,6 +14,7 @@ const KOSONG: usize = 40;
 pub enum Coba {
     Ganggu,
     Main,
+    Kejar,
     Suasana(Suasana),
 }
 
@@ -22,6 +23,7 @@ impl Coba {
         Some(match nama {
             "ganggu" => Self::Ganggu,
             "main" => Self::Main,
+            "kejar" => Self::Kejar,
             "panas" => Self::Suasana(Suasana::Panas),
             "kenyang" => Self::Suasana(Suasana::Kenyang),
             "musik" => Self::Suasana(Suasana::Musik),
@@ -175,7 +177,8 @@ impl Pet {
                     self.menuju_main = self.acak.sekitar(semula);
                 }
             }
-            Coba::Ganggu | Coba::Main => {}
+            Coba::Kejar if self.bisa_bereaksi() && self.kursor.is_some() => self.mulai_mengejar(),
+            Coba::Ganggu | Coba::Main | Coba::Kejar => {}
         }
     }
 }

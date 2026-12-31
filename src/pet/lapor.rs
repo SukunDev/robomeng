@@ -108,7 +108,7 @@ mod tests {
     fn pet() -> Pet {
         let mut p = Pet::dengan_benih(Karakter::bawaan().unwrap(), Duration::ZERO, 21);
         p.atur_batas(400.0, 200.0);
-        p.catat_kursor(100.0);
+        p.catat_kursor(100.0, 150.0);
         p
     }
 

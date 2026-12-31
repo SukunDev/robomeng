@@ -353,10 +353,13 @@ fn pantau_kursor(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
                 layar.maju();
                 layar.pet.kursor_mendekat(x, naik);
             }
+        } else if layar.pet.mengejar() {
+            layar.maju();
+            layar.segarkan_kursor();
         } else if layar.pet.bisa_melirik() {
             let baru = hyprland::kursor(&socket);
-            if let Some((x, _)) = baru.and_then(|p| layar.kursor_pet(p)) {
-                layar.pet.catat_kursor(x);
+            if let Some((x, naik)) = baru.and_then(|p| layar.kursor_pet(p)) {
+                layar.pet.catat_kursor(x, naik);
             }
             if posisi.is_some() && baru != posisi {
                 bergerak = Some(Instant::now());
@@ -587,8 +590,8 @@ impl Layar {
     /// Letak kursor hanya dipantau saat pet diam, jadi bisa usang saat ada yang perlu dikabarkan.
     fn segarkan_kursor(&mut self) {
         let kursor = hyprland::socket().and_then(|s| hyprland::kursor(&s));
-        if let Some((x, _)) = kursor.and_then(|k| self.kursor_pet(k)) {
-            self.pet.catat_kursor(x);
+        if let Some((x, naik)) = kursor.and_then(|k| self.kursor_pet(k)) {
+            self.pet.catat_kursor(x, naik);
         }
     }
 

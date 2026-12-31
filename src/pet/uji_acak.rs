@@ -91,7 +91,7 @@ fn kejadian(p: &mut Pet, a: &mut Acak, kursor: &mut (f64, f64)) -> bool {
         } else {
             Laporan::Gagal
         }),
-        19 => p.coba(if ya(a) { Coba::Ganggu } else { Coba::Main }),
+        19 => p.coba([Coba::Ganggu, Coba::Main, Coba::Kejar][a.antara(0, 2) as usize]),
         20 => {
             if ya(a) {
                 p.sembunyikan();
@@ -110,7 +110,7 @@ fn kejadian(p: &mut Pet, a: &mut Acak, kursor: &mut (f64, f64)) -> bool {
         24 => p.tunjukkan_info(a.antara(0, 23) as i8, a.antara(0, 59) as i8),
         22 => p.digulir(a.antara(0, 12) as f64 - 6.0),
         _ => {
-            p.catat_kursor(a.antara(0, 432) as f64);
+            p.catat_kursor(a.antara(0, 432) as f64, a.antara(0, 100) as f64);
             p.kursor_mendekat(p.x() + 10.0, p.naik() + 10.0);
         }
     }

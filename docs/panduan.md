@@ -33,7 +33,8 @@ Lalu jalankan `robomeng` dari autostart compositor, supaya pet muncul tiap login
 | Seret file ke atasnya | membuka mulut, lalu pura-pura memakannya. Filenya tidak dibaca dan tidak berubah |
 | Kocok ke kiri dan kanan | pusing |
 | Lepas atau lempar | jatuh, memantul, lalu mendarat |
-| Gerakkan kursor | matanya mengikuti (khusus Hyprland) |
+| Jatuhkan ke atas jendela | mendarat dan duduk di sana (khusus Hyprland); bisa diambil lagi |
+| Gerakkan kursor | matanya mengikuti; bila bergerak di dekat lantai, kadang dikejar (khusus Hyprland) |
 | Tidak menyentuh PC 3 menit (`--tidur <detik>`) | mengantuk, lalu tidur |
 | Kembali | bangun |
 
@@ -115,10 +116,10 @@ robomeng --kirim "warna hitam"  # krem, hitam, oranye, abu, mint, merah-muda
 robomeng --kirim "ingatkan 25"  # 25 menit lagi; 90d = detik, 2j = jam, batal = hapus semua
 robomeng --kirim info           # sama dengan klik kanan
 robomeng --kirim sukses         # atau gagal: pet muncul di depan dan mengabarkannya
-robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas, musik, koding, gambar, game, baca, malam, pesta
+robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, kejar, panas, kenyang, lemas, musik, koding, gambar, game, baca, malam, pesta
 ```
 
-Selain `ganggu` dan `main`, reaksi menyala sampai dikirim sekali lagi. Pasang `robomeng --kirim ganti` di tombol pintas compositor untuk menyembunyikan pet dengan cepat.
+Selain `ganggu`, `main`, dan `kejar`, reaksi menyala sampai dikirim sekali lagi. Pasang `robomeng --kirim ganti` di tombol pintas compositor untuk menyembunyikan pet dengan cepat.
 
 Contoh kabar build di terminal:
 

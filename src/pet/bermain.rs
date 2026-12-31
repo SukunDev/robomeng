@@ -5,7 +5,8 @@
 use std::time::Duration;
 
 use super::{
-    Gerak, Keadaan, LAJU_JALAN, LAMA_MERUNDUK, Laporan, Pegas, Pet, SAAT_JATUH, SELAMANYA,
+    Gerak, Keadaan, LAJU_BENTUR_KERAS, LAJU_JALAN, LAMA_MERUNDUK, Laporan, Pegas, Pet, SAAT_JATUH,
+    SELAMANYA,
 };
 use crate::dunia::Dunia;
 
@@ -25,6 +26,8 @@ pub(super) const DUDUK: &[&str] = &["duduk-ayun", "duduk-lambai", "duduk-ngemil"
 pub(super) const BERDIRI: &[&str] = &["bangun-regang", "kerja-siap", "berbinar"];
 pub(super) const JALAN_DI_TEPI: &[&str] = &["tepi-seimbang", "tepi-santai", "tepi-tegang"];
 pub(super) const DI_UJUNG: &[&str] = &["tepi-intip", "tepi-goyah", "tepi-pandang"];
+/// Dijatuhkan pengguna ke atas jendela.
+pub(super) const MENDARAT_DI_TEPI: &[&str] = &["darat-gaya", "darat-gepeng", "tepi-goyah"];
 pub(super) const SAAT_DIBUKA: &[&str] = &["buka-terlonjak", "buka-tepuk", "buka-selidik"];
 pub(super) const SAAT_DITUTUP: &[&str] = &["tutup-dadah", "tutup-cari", "tutup-lesu"];
 
@@ -57,6 +60,8 @@ pub(super) struct Pijakan {
     geser: f64,
     /// Baris sprite yang menempel di tepi. Bergeser halus antara duduk dan berdiri.
     baris: f64,
+    /// Ditaruh pengguna, bukan naik sendiri.
+    pub(super) ditaruh: bool,
 }
 
 impl Pet {
@@ -111,7 +116,7 @@ impl Pet {
         }
     }
 
-    fn tertutup_di_sini(&self) -> bool {
+    pub(super) fn tertutup_di_sini(&self) -> bool {
         let sisi = (
             f64::from(self.karakter.lebar),
             f64::from(self.karakter.tinggi),
@@ -171,8 +176,7 @@ impl Pet {
     /// Berjalan ke tempat rencana itu dilakukan.
     pub(super) fn berangkat(&mut self, rencana: Rencana, tujuan: f64) {
         if (tujuan - self.x).abs() > 1.0 {
-            self.hadap_kiri = tujuan < self.x;
-            self.ganti(Keadaan::Jalan { tujuan }, SELAMANYA);
+            self.jalan_ke(tujuan);
             self.rencana = Some(rencana);
         } else {
             self.x = tujuan;
@@ -232,6 +236,7 @@ impl Pet {
             gantung,
             geser: self.x - j.kiri,
             baris: if gantung { BARIS_TANGAN } else { BARIS_DUDUK },
+            ditaruh: false,
         });
         self.condong = Pegas::default();
         self.ganti(Keadaan::TurunKeTepi, Duration::from_secs_f64(LAMA_TURUN));
@@ -274,6 +279,50 @@ impl Pet {
             self.ganti(Keadaan::DiTepi(nama), self.lama_utuh(nama, 1_200));
             self.kenyal.laju = -1.8;
         }
+    }
+
+    /// Saat jatuh melewati tepi atas sebuah jendela, berhenti di sana. `sebelum` adalah ketinggian
+    /// pet satu langkah yang lalu.
+    pub(super) fn mendarat_di_jendela(&mut self, sebelum: f64) -> bool {
+        if self.dunia.layar_penuh || self.gerak.vy >= 0.0 {
+            return false;
+        }
+        let kaki = f64::from(self.karakter.tinggi) - BARIS_KAKI;
+        let lebar = f64::from(self.karakter.lebar);
+        let kena = |j: &&crate::dunia::Jendela| {
+            let dilewati = sebelum + kaki >= j.atas && self.naik + kaki <= j.atas;
+            let di_atasnya = self.x >= j.kiri && self.x + lebar <= j.kiri + j.lebar;
+            // Jendela yang menempel di lantai atau di langit tidak menyisakan tempat.
+            dilewati && di_atasnya && j.atas > lebar && j.atas - kaki <= self.langit
+        };
+        let tertinggi =
+            |a: &&crate::dunia::Jendela, b: &&crate::dunia::Jendela| a.atas.total_cmp(&b.atas);
+        let Some(j) = self
+            .dunia
+            .jendela
+            .iter()
+            .filter(kena)
+            .max_by(tertinggi)
+            .copied()
+        else {
+            return false;
+        };
+        let bentur = self.gerak.vy;
+        self.pijakan = Some(Pijakan {
+            id: j.id,
+            gantung: false,
+            geser: self.x - j.kiri,
+            baris: BARIS_KAKI,
+            ditaruh: true,
+        });
+        self.naik = j.atas - kaki;
+        self.condong = Pegas::default();
+        // Pengguna sengaja menaruhnya di sini, jadi betah lebih lama.
+        self.sisa_main = 4 + self.acak.antara(0, 4) as u32;
+        let nama = self.pilih(MENDARAT_DI_TEPI);
+        self.ganti(Keadaan::DiTepi(nama), self.lama_utuh(nama, 700));
+        self.kenyal.laju = (bentur / LAJU_BENTUR_KERAS).max(-1.0) * 6.0;
+        true
     }
 
     /// Apakah di atas jendela ini ada ruang untuk berdiri, bukan hanya duduk atau bergantung.
@@ -414,6 +463,7 @@ impl Pet {
                     self.bertengger();
                 }
             }
+            Keadaan::DiTepi(nama) if MENDARAT_DI_TEPI[..2].contains(&nama) => self.bertengger(),
             // Dari ujung: duduk lagi, atau terpeleset ke arah jalannya.
             Keadaan::DiTepi(_) if self.acak.antara(0, 99) < 50 => self.bertengger(),
             Keadaan::DiTepi(_) => {
@@ -574,6 +624,47 @@ mod tests {
         sampai(&mut p, |p| matches!(p.keadaan, Keadaan::JalanDiTepi { .. }));
         p.perbarui_dunia(Dunia::default());
         assert!(matches!(p.keadaan, Keadaan::Jatuh(_)), "jendelanya ditutup");
+    }
+
+    #[test]
+    fn dijatuhkan_ke_atas_jendela_lalu_bisa_diambil_lagi() {
+        let taruh = |x: f64| {
+            let mut p = pet(Dunia {
+                jendela: vec![jendela(7, 120.0)],
+                ..Dunia::default()
+            });
+            p.mulai_diseret((16.0, 2.0), (p.x() + 16.0, 30.0));
+            for i in 0..80 {
+                p.maju(POTONGAN);
+                p.diseret_ke((x, 30.0 + f64::from(i) * 2.5));
+            }
+            p.maju(Duration::from_millis(300));
+            p.dilepas();
+            p
+        };
+        let mut p = taruh(200.0);
+        while matches!(p.keadaan, Keadaan::Jatuh(_)) {
+            p.maju(POTONGAN);
+        }
+        assert!(matches!(p.keadaan, Keadaan::DiTepi(n) if MENDARAT_DI_TEPI.contains(&n)));
+        assert_eq!(p.naik() + 32.0 - BARIS_KAKI, 120.0);
+        assert!(p.bisa_disentuh(), "boleh diambil lagi");
+        p.maju(Duration::from_secs(6));
+        assert!(p.bertumpu(), "betah di sana");
+        p.mulai_diseret((16.0, 2.0), (p.x() + 16.0, p.naik() + 30.0));
+        assert!(matches!(p.keadaan, Keadaan::Diseret(_)) && !p.bertumpu());
+
+        // Di luar jendela tetap jatuh ke lantai, begitu juga yang turun sendiri dari jendela.
+        let mut p = taruh(460.0);
+        p.perbarui_dunia(Dunia {
+            jendela: vec![Jendela {
+                lebar: 200.0,
+                ..jendela(7, 120.0)
+            }],
+            ..Dunia::default()
+        });
+        sampai(&mut p, |p| matches!(p.keadaan, Keadaan::Mendarat(_)));
+        assert_eq!(p.naik(), 0.0);
     }
 
     #[test]

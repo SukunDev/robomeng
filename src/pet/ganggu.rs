@@ -28,11 +28,6 @@ impl Pet {
         self.menuju_ganggu = self.acak.sekitar(jeda);
     }
 
-    /// Letak kursor dari kiri layar, dalam piksel sprite.
-    pub fn catat_kursor(&mut self, x: f64) {
-        self.kursor_x = Some(x);
-    }
-
     /// Apakah pet sedang menunggu ditanggapi.
     pub fn mengganggu(&self) -> bool {
         matches!(self.keadaan, Keadaan::Mengganggu(_)) && !self.ditanggapi
@@ -72,7 +67,7 @@ impl Pet {
 
     /// Letak di sekitar kursor, atau di mana saja bila kursornya tidak diketahui.
     pub(super) fn tempat_dekat_kursor(&mut self) -> f64 {
-        let tujuan = match self.kursor_x {
+        let tujuan = match self.kursor.map(|k| k.x) {
             Some(x) => {
                 let geser = self.acak.antara(0, SEKITAR_KURSOR * 2) as f64 - SEKITAR_KURSOR as f64;
                 x - f64::from(self.karakter.lebar) / 2.0 + geser
@@ -198,7 +193,7 @@ mod tests {
             let mut p = pet();
             let mut terlihat = std::collections::HashSet::new();
             for _ in 0..15 {
-                p.catat_kursor(200.0);
+                p.catat_kursor(200.0, 150.0);
                 sampai(&mut p, |p| p.mengganggu());
                 assert!((p.x() + 16.0 - 200.0).abs() <= SEKITAR_KURSOR as f64);
                 let mulai = p.waktu;

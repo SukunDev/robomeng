@@ -40,7 +40,7 @@ Pemakaian: robomeng [opsi]
                        \"ingatkan batal\",
                        info (jam, lalu baterai, CPU, dan RAM),
                        sukses atau gagal (kabar pekerjaan, misalnya build),
-                       atau \"coba <reaksi>\": ganggu, main, panas, kenyang, lemas, musik,
+                       atau \"coba <reaksi>\": ganggu, main, kejar, panas, kenyang, lemas, musik,
                        koding, gambar, game, baca, malam, pesta
   --bantuan            tampilkan bantuan ini
 
