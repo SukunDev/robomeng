@@ -35,7 +35,7 @@ fn dunia(a: &mut Acak) -> Dunia {
 /// Lakukan satu kejadian acak. Mengembalikan `true` bila pet boleh berpindah lapisan seketika.
 fn kejadian(p: &mut Pet, a: &mut Acak, kursor: &mut (f64, f64)) -> bool {
     let ya = |a: &mut Acak| a.antara(0, 1) == 0;
-    match a.antara(0, 23) {
+    match a.antara(0, 24) {
         0..=3 => p.diklik(),
         4 => p.disentuh(),
         5 => p.diusap(a.antara(0, 60) as f64),
@@ -105,6 +105,7 @@ fn kejadian(p: &mut Pet, a: &mut Acak, kursor: &mut (f64, f64)) -> bool {
             }
             p.file_pergi();
         }
+        23 => p.ganti_warna(Warna::SEMUA[a.antara(0, 5) as usize].1),
         22 => p.digulir(a.antara(0, 12) as f64 - 6.0),
         _ => {
             p.catat_kursor(a.antara(0, 432) as f64);

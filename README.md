@@ -36,11 +36,12 @@ cargo run --release
 |---|---|
 | `--karakter <folder>` | Karakter bawaan `assets/karakter/robot-kucing` |
 | `--skala <1-16>` | Ukuran tampil 128 piksel |
+| `--warna <nama>` | `krem`; pilihan lain `hitam`, `oranye`, `abu`, `mint`, `merah-muda` |
 | `--intip <detik>` | 180; `0` untuk mati |
 | `--main <detik>` | 300; `0` untuk mati |
 | `--ganggu <detik>` | 600; `0` untuk mati |
 | `--tanpa <daftar>` | Tidak ada; pilihannya `pc`, `musik`, `kerja`, `waktu` |
-| `--kirim <perintah>` | `sembunyi`, `tampil`, `ganti`, `sukses`, `gagal`, atau `"coba <reaksi>"` |
+| `--kirim <perintah>` | `sembunyi`, `tampil`, `ganti`, `sukses`, `gagal`, `"warna <nama>"`, atau `"coba <reaksi>"` |
 | `--tidur <detik>` | 180; `0` untuk mati |
 
 Opsi yang sama bisa ditulis di `~/.config/robomeng/robomeng.conf`.

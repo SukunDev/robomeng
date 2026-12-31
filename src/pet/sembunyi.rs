@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use super::{Keadaan, Pet, SELAMANYA, Suasana, bermain::MUNCUL_DI_BAR, pasangan};
-use crate::aplikasi::Kegiatan;
+use crate::{aplikasi::Kegiatan, warna::Warna};
 
 /// Sedekat ini dari lantai, pet boleh langsung menghilang.
 const DEKAT_LANTAI: f64 = 12.0;
@@ -63,6 +63,7 @@ impl Pet {
     pub(super) fn menghilang(&mut self) {
         self.rencana = None;
         self.pindah = None;
+        self.tetap_di_belakang = false;
         self.naik = 0.0;
         let nama = self.pilih(MUNCUL_DI_BAR);
         // Menghilang di lapisan yang sekarang.
@@ -77,6 +78,29 @@ impl Pet {
             self.ke_depan = false;
             let nama = pasangan(self.pilih(MUNCUL_DI_BAR));
             self.ganti(Keadaan::Keluar(nama), self.lama_utuh(nama, 0));
+        }
+    }
+
+    /// Ganti warna bulu. Terjadi di balik pintu, portal, atau asap, supaya tidak tiba-tiba.
+    pub fn ganti_warna(&mut self, warna: Warna) {
+        self.warna_baru = Some(warna);
+        if self.keadaan == Keadaan::Sembunyi {
+            self.pakai_warna_baru();
+        } else if self.bisa_bereaksi() {
+            self.berganti_warna();
+        }
+    }
+
+    pub(super) fn berganti_warna(&mut self) {
+        self.rencana = None;
+        let nama = self.pilih(MUNCUL_DI_BAR);
+        self.masuk(nama, true);
+        self.tetap_di_belakang = true;
+    }
+
+    pub(super) fn pakai_warna_baru(&mut self) {
+        if let Some(w) = self.warna_baru.take() {
+            self.karakter.warnai(w);
         }
     }
 
@@ -184,6 +208,24 @@ mod tests {
             sampai(&mut p, |p| p.keadaan == Keadaan::Diam);
             assert_eq!((p.turun(), p.naik()), (0.0, 0.0));
         }
+    }
+
+    #[test]
+    fn berganti_warna_saat_tidak_terlihat() {
+        let mut p = pet();
+        let bulu = |p: &Pet| p.karakter().animasi("idle")[0].piksel.clone();
+        let semula = bulu(&p);
+        p.ganti_warna(Warna::Hitam);
+        while p.keadaan != Keadaan::Diam {
+            let (lama, tadi) = (bulu(&p), terlihat(&p));
+            p.maju(POTONGAN);
+            assert!(!p.di_depan(), "tetap di belakang jendela");
+            if bulu(&p) != lama {
+                assert!(!tadi && !terlihat(&p));
+            }
+            assert!(p.waktu < Duration::from_secs(20));
+        }
+        assert_ne!(bulu(&p), semula);
     }
 
     #[test]

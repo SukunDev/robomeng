@@ -493,6 +493,7 @@ fn terima_perintah(handle: &LoopHandle<Layar>) -> Result<Option<Penerima>, Box<d
                 Perintah::Tampil => pet.munculkan(),
                 Perintah::Coba(apa) => pet.coba(apa),
                 Perintah::Kabar(l) => pet.kabari(l),
+                Perintah::Warna(w) => pet.ganti_warna(w),
             }
         }
         Ok(PostAction::Continue)

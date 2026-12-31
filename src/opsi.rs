@@ -2,10 +2,13 @@
 
 use std::{env, fs, io::ErrorKind, path::PathBuf, time::Duration};
 
+use crate::warna::Warna;
+
 #[derive(Debug, PartialEq)]
 pub struct Opsi {
     pub karakter: Option<PathBuf>,
     pub skala: Option<u32>,
+    pub warna: Warna,
     /// Rata-rata jarak antar intipan ke depan jendela. Nol berarti tidak pernah, juga di bawah ini.
     pub intip: Duration,
     /// Rata-rata jarak antar permainan dengan bar dan jendela.
@@ -31,6 +34,7 @@ impl Default for Opsi {
         Self {
             karakter: None,
             skala: None,
+            warna: Warna::default(),
             intip: Duration::from_secs(180),
             main: Duration::from_secs(300),
             ganggu: Duration::from_secs(600),
@@ -56,6 +60,12 @@ impl Opsi {
             "skala" => {
                 let n = nilai.parse().ok().filter(|n| (1..=16).contains(n));
                 self.skala = Some(n.ok_or("skala harus angka 1 sampai 16")?);
+            }
+            "warna" => {
+                self.warna = Warna::baca(nilai).ok_or_else(|| {
+                    let nama = Warna::SEMUA.map(|w| w.0).join(", ");
+                    format!("warna harus salah satu dari: {nama}")
+                })?;
             }
             "intip" => self.intip = detik()?,
             "main" => self.main = detik()?,
@@ -141,7 +151,8 @@ mod tests {
         for (isi, pesan) in [
             ("skala = 3\nskala = 99", "baris 2: skala"),
             ("tidur", "baris 1: harus"),
-            ("warna = biru", "baris 1: opsi tidak dikenal: warna"),
+            ("suara = 1", "baris 1: opsi tidak dikenal: suara"),
+            ("warna = biru", "baris 1: warna harus"),
             ("tanpa = radio", "baris 1: fitur tidak dikenal: radio"),
         ] {
             let e = Opsi::default().terapkan(isi).unwrap_err();

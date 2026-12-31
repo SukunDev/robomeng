@@ -4,7 +4,7 @@ use std::{collections::HashMap, error::Error, fs, io::Cursor, path::Path, time::
 
 use serde::Deserialize;
 
-use crate::pet::Tembus;
+use crate::{pet::Tembus, warna::Warna};
 
 /// Satu gambar siap tampil: ARGB8888 premultiplied, urutan byte B, G, R, A.
 pub struct Frame {
@@ -17,6 +17,7 @@ pub struct Karakter {
     pub tinggi: u32,
     frame: Vec<Frame>,
     animasi: HashMap<String, (usize, usize)>,
+    warna: Warna,
 }
 
 #[derive(Deserialize)]
@@ -139,7 +140,16 @@ impl Karakter {
             tinggi,
             frame,
             animasi,
+            warna: Warna::default(),
         })
+    }
+
+    /// Ganti warna bulunya. Karakter yang tidak memakai palet robot kucing tidak berubah.
+    pub fn warnai(&mut self, baru: Warna) {
+        for f in &mut self.frame {
+            self.warna.tukar(baru, &mut f.piksel);
+        }
+        self.warna = baru;
     }
 
     pub fn punya(&self, animasi: &str) -> bool {

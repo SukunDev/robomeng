@@ -9,7 +9,10 @@ use std::{
     time::Duration,
 };
 
-use crate::pet::{Coba, Laporan};
+use crate::{
+    pet::{Coba, Laporan},
+    warna::Warna,
+};
 
 const BATAS_TUNGGU: Duration = Duration::from_millis(200);
 const PANJANG_MAKS: u64 = 64;
@@ -22,6 +25,7 @@ pub enum Perintah {
     Ganti,
     Coba(Coba),
     Kabar(Laporan),
+    Warna(Warna),
 }
 
 impl Perintah {
@@ -32,7 +36,11 @@ impl Perintah {
             "ganti" => Self::Ganti,
             "sukses" => Self::Kabar(Laporan::Sukses),
             "gagal" => Self::Kabar(Laporan::Gagal),
-            lain => Self::Coba(Coba::baca(lain.strip_prefix("coba ")?)?),
+            lain => match lain.split_once(' ')? {
+                ("coba", nama) => Self::Coba(Coba::baca(nama)?),
+                ("warna", nama) => Self::Warna(Warna::baca(nama)?),
+                _ => return None,
+            },
         })
     }
 }

@@ -9,12 +9,14 @@ mod pc;
 mod pet;
 mod sprite;
 mod waktu;
+mod warna;
 
 use std::{env, error::Error, process::ExitCode};
 
 use opsi::Opsi;
 use pet::Pet;
 use sprite::Karakter;
+use warna::Warna;
 
 /// Sisi pet di layar, dalam piksel, bila `--skala` tidak diisi.
 const UKURAN_TAMPIL: u32 = 128;
@@ -25,6 +27,7 @@ robomeng: pet pixel art untuk desktop Wayland
 Pemakaian: robomeng [opsi]
   --karakter <folder>  folder berisi sprite.png dan sprite.json
   --skala <1-16>       kelipatan ukuran gambar (bawaan: tampil 128 piksel)
+  --warna <nama>       krem, hitam, oranye, abu, mint, atau merah-muda
   --intip <detik>      rata-rata jarak antar intipan ke depan jendela (bawaan: 180, 0 = mati)
   --main <detik>       rata-rata jarak antar permainan dengan bar dan jendela (bawaan: 300, 0 = mati)
   --ganggu <detik>     rata-rata jarak antar gangguan saat Anda bekerja (bawaan: 600, 0 = mati)
@@ -32,6 +35,7 @@ Pemakaian: robomeng [opsi]
   --tanpa <daftar>     matikan reaksi, dipisah koma: pc, musik, kerja, waktu
   --kirim <perintah>   kirim perintah ke pet yang sedang berjalan, lalu selesai:
                        sembunyi, tampil, ganti (sembunyi atau tampil),
+                       \"warna <nama>\",
                        sukses atau gagal (kabar pekerjaan, misalnya build),
                        atau \"coba <reaksi>\": ganggu, main, panas, kenyang, lemas, musik,
                        koding, gambar, game, baca, malam, pesta
@@ -79,10 +83,13 @@ fn mulai() -> Result<(), Box<dyn Error>> {
     for (nama, nilai) in dari_perintah {
         opsi.atur(&nama, &nilai)?;
     }
-    let karakter = match &opsi.karakter {
+    let mut karakter = match &opsi.karakter {
         Some(f) => Karakter::dari_folder(f)?,
         None => Karakter::bawaan()?,
     };
+    if opsi.warna != Warna::default() {
+        karakter.warnai(opsi.warna);
+    }
     let skala = opsi
         .skala
         .unwrap_or((UKURAN_TAMPIL / karakter.tinggi).max(1));

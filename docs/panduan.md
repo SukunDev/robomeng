@@ -91,6 +91,7 @@ Semua opsi bisa ditulis di `~/.config/robomeng/robomeng.conf`, satu tiap baris. 
 # jeda dalam detik; 0 = mati
 ganggu = 900
 main = 300
+warna = oranye
 # matikan reaksi: pc, musik, kerja, waktu
 tanpa = waktu, kerja
 ```
@@ -101,6 +102,7 @@ Pet yang sedang berjalan bisa diperintah dari terminal atau tombol pintas:
 
 ```sh
 robomeng --kirim ganti          # sembunyi, atau muncul lagi
+robomeng --kirim "warna hitam"  # krem, hitam, oranye, abu, mint, merah-muda
 robomeng --kirim sukses         # atau gagal: pet muncul di depan dan mengabarkannya
 robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas, musik, koding, gambar, game, baca, malam, pesta
 ```

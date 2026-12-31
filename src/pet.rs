@@ -20,6 +20,7 @@ use crate::{
     dunia::Dunia,
     sprite::{Frame, Karakter},
     waktu::Waktu,
+    warna::Warna,
 };
 use bermain::{Pijakan, Rencana};
 pub use lapor::Laporan;
@@ -372,6 +373,9 @@ pub struct Pet {
     laporan: Option<Laporan>,
     /// Tempat pet muncul lagi setelah menghilang.
     pindah: Option<f64>,
+    /// Muncul lagi di lapisan yang sama, bukan di depan jendela.
+    tetap_di_belakang: bool,
+    warna_baru: Option<Warna>,
     /// Jam terakhir pengguna diingatkan untuk tidur.
     jam_diingatkan: Option<i8>,
     waktu_setempat: Waktu,
@@ -446,6 +450,8 @@ impl Pet {
             suasana: Vec::new(),
             laporan: None,
             pindah: None,
+            tetap_di_belakang: false,
+            warna_baru: None,
             jam_diingatkan: None,
             waktu_setempat: Waktu::default(),
             dipaksa: Vec::new(),
@@ -1101,11 +1107,17 @@ impl Pet {
             Keadaan::Masuk("roket-masuk") => self.ganti(Keadaan::Roket, SELAMANYA),
             Keadaan::Masuk(_) if self.sembunyi => {
                 self.pindah = None;
+                self.tetap_di_belakang = false;
+                self.pakai_warna_baru();
                 self.turun = f64::from(self.karakter.tinggi) * 1.4;
                 self.ganti(Keadaan::Sembunyi, SELAMANYA);
             }
             Keadaan::Masuk(nama) => {
                 let nama = pasangan(nama);
+                self.pakai_warna_baru();
+                if std::mem::take(&mut self.tetap_di_belakang) {
+                    self.ke_depan = false;
+                }
                 if let Some(x) = self.pindah.take() {
                     self.x = x.clamp(0.0, self.batas);
                 }
@@ -1203,6 +1215,10 @@ impl Pet {
         self.rencana = None;
         if self.sembunyi {
             self.menghilang();
+            return;
+        }
+        if self.warna_baru.is_some() {
+            self.berganti_warna();
             return;
         }
         if self.pengguna_pergi {
