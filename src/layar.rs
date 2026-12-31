@@ -307,8 +307,16 @@ fn pantau_kursor(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     };
     let (mut posisi, mut bergerak) = (None, None::<Instant>);
     handle.insert_source(Timer::from_duration(JEDA_KURSOR), move |_, _, layar| {
-        if layar.pet.bisa_melirik() {
+        if layar.pet.mengganggu() {
+            if let Some((x, naik)) = hyprland::kursor(&socket).and_then(|p| layar.kursor_pet(p)) {
+                layar.maju();
+                layar.pet.kursor_mendekat(x, naik);
+            }
+        } else if layar.pet.bisa_melirik() {
             let baru = hyprland::kursor(&socket);
+            if let Some((x, _)) = baru.and_then(|p| layar.kursor_pet(p)) {
+                layar.pet.catat_kursor(x);
+            }
             if posisi.is_some() && baru != posisi {
                 bergerak = Some(Instant::now());
             }
@@ -487,6 +495,17 @@ impl Layar {
             (j.0, j.1) = (j.0 - kiri, j.1 - atas);
         }
         Some(jendela)
+    }
+
+    /// Letak kursor (koordinat global) dari kiri permukaan dan dari lantai, dalam piksel sprite.
+    /// `None` bila kursor di luar permukaan, misalnya di monitor lain.
+    fn kursor_pet(&self, kursor: (i32, i32)) -> Option<(f64, f64)> {
+        let (kiri, atas) = self.asal()?;
+        let (x, y) = (kursor.0 - kiri, kursor.1 - atas);
+        let (lebar, tinggi) = (self.ukuran.0 as i32, self.ukuran.1 as i32);
+        let di_sini = (0..lebar).contains(&x) && (0..tinggi).contains(&y);
+        let ke_sprite = |v: i32| f64::from(v) / f64::from(self.skala);
+        di_sini.then(|| (ke_sprite(x), ke_sprite(tinggi - y)))
     }
 
     /// Arah kursor (koordinat global) dilihat dari pet.

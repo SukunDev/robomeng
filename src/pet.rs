@@ -2,6 +2,7 @@
 //! Tidak tahu apa pun soal layar.
 
 mod bermain;
+mod ganggu;
 
 use std::{
     collections::HashMap,
@@ -118,6 +119,10 @@ const JEDA_KOCOK: Duration = Duration::from_millis(700);
 const JEDA_KLIK: Duration = Duration::from_millis(2_500);
 const KLIK_KESAL: u32 = 4;
 const KLIK_PUSING: u32 = 8;
+/// Reaksi klik tampil paling sedikit selama ini sebelum naik ke tingkat berikutnya.
+const REAKSI_KLIK_MIN_MS: u64 = 900;
+/// Klik sebaru ini saat reaksi berakhir berarti pengguna masih mengeklik.
+const MASIH_DIKLIK: Duration = Duration::from_millis(500);
 /// Panjang usapan, dalam piksel sprite, sampai pet merasa disayang.
 const USAPAN_CINTA: f64 = 90.0;
 
@@ -157,6 +162,10 @@ enum Keadaan {
     /// Turun dari atas layar ke tepi atas jendela, lalu duduk atau bergantung di sana.
     TurunKeTepi,
     Bertengger(&'static str),
+    /// Mencari perhatian pengguna yang sedang bekerja.
+    Mengganggu(&'static str),
+    /// Berhenti mengganggu: puas karena ditanggapi, atau kesal karena dicuekin.
+    SelesaiGanggu(&'static str),
     Tidur(&'static str),
     Diseret(&'static str),
     Jatuh(&'static str),
@@ -256,6 +265,24 @@ impl Arah {
     }
 }
 
+/// Seberapa terganggu pet oleh klik beruntun.
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+enum TingkatKlik {
+    Senang,
+    Kesal,
+    Pusing,
+}
+
+impl TingkatKlik {
+    fn dari(klik: u32) -> Self {
+        match klik {
+            KLIK_PUSING.. => Self::Pusing,
+            KLIK_KESAL.. => Self::Kesal,
+            _ => Self::Senang,
+        }
+    }
+}
+
 /// Pengenal kelompok pilihan animasi: isi pertama dan jumlahnya.
 type Kelompok = (&'static str, usize);
 
@@ -291,6 +318,8 @@ pub struct Pet {
     /// Arah yang sedang dilirik saat diam.
     lirik: Option<Arah>,
     klik: u32,
+    /// Reaksi klik yang sedang diputar: senang, kesal, atau pusing.
+    tingkat_klik: Option<TingkatKlik>,
     sisa_klik: Duration,
     usapan: f64,
     pengguna_pergi: bool,
@@ -302,6 +331,13 @@ pub struct Pet {
     rencana: Option<Rencana>,
     rencana_terakhir: Option<Rencana>,
     pijakan: Option<Pijakan>,
+    /// Rata-rata jarak antar gangguan; nol berarti tidak pernah.
+    jeda_ganggu: Duration,
+    menuju_ganggu: Duration,
+    /// Letak kursor terakhir dari kiri layar, dalam piksel sprite.
+    kursor_x: Option<f64>,
+    /// Pengguna mendatangi pet selama diganggu.
+    ditanggapi: bool,
     dinding_kanan: bool,
     /// Babak bermain yang tersisa.
     sisa_main: u32,
@@ -344,6 +380,7 @@ impl Pet {
             menuju_intip: acak.sekitar(jeda_intip),
             lirik: None,
             klik: 0,
+            tingkat_klik: None,
             sisa_klik: Duration::ZERO,
             usapan: 0.0,
             pengguna_pergi: false,
@@ -354,6 +391,10 @@ impl Pet {
             rencana: None,
             rencana_terakhir: None,
             pijakan: None,
+            jeda_ganggu: Duration::ZERO,
+            menuju_ganggu: Duration::ZERO,
+            kursor_x: None,
+            ditanggapi: false,
             dinding_kanan: false,
             sisa_main: 0,
             tembus: None,
@@ -396,6 +437,7 @@ impl Pet {
             MainBar(_) | Memanjat { .. } | DiAtasBar(_) | Merosot | TurunKeTepi | Bertengger(_) => {
                 true
             }
+            Mengganggu(_) | SelesaiGanggu(_) => true,
             Masuk(_) => !self.ke_depan,
             Keluar(_) => self.ke_depan,
             Diam
@@ -486,16 +528,38 @@ impl Pet {
         self.klik += 1;
         self.sisa_klik = JEDA_KLIK;
         self.usapan = 0.0;
-        match self.klik {
-            KLIK_PUSING.. => {
-                self.klik = 0;
-                self.bereaksi(SAAT_PUSING, 3_000);
-            }
-            KLIK_KESAL => self.bereaksi(SAAT_KESAL, 2_000),
-            // Masih kesal; jangan mengulang animasinya dari awal di tiap klik.
-            n if n > KLIK_KESAL => self.kenyal.laju -= 1.8,
-            _ => self.bereaksi(SAAT_DIKLIK, 1_800),
+        let (Some(sekarang), Keadaan::Ekspresi(nama)) = (self.tingkat_klik, self.keadaan) else {
+            self.bereaksi_pada_klik();
+            return;
+        };
+        // Animasinya tidak diganti di tiap klik; badannya saja yang mengeper.
+        self.kenyal.laju = (self.kenyal.laju - 1.8).max(-3.0);
+        if TingkatKlik::dari(self.klik) > sekarang {
+            // Naik tingkat begitu putaran animasi yang sekarang selesai.
+            let ms = REAKSI_KLIK_MIN_MS.max((self.lama * 1_000.0) as u64);
+            let sampai = self.lama_utuh(nama, ms);
+            let sisa = sampai.saturating_sub(Duration::from_secs_f64(self.lama));
+            self.sisa = self.sisa.min(sisa.max(Duration::from_micros(1)));
         }
+    }
+
+    fn bereaksi_pada_klik(&mut self) {
+        let tingkat = TingkatKlik::dari(self.klik);
+        match tingkat {
+            TingkatKlik::Senang => self.bereaksi(SAAT_DIKLIK, 1_800),
+            TingkatKlik::Kesal => self.bereaksi(SAAT_KESAL, 2_000),
+            TingkatKlik::Pusing => self.bereaksi(SAAT_PUSING, 3_000),
+        }
+        self.tingkat_klik = Some(tingkat);
+    }
+
+    /// Reaksi klik selesai, tetapi pengguna masih mengeklik atau sudah membuatnya naik tingkat.
+    fn klik_berlanjut(&self) -> bool {
+        self.tingkat_klik.is_some_and(|t| {
+            self.klik > 0
+                && (TingkatKlik::dari(self.klik) > t
+                    || self.sisa_klik + MASIH_DIKLIK > JEDA_KLIK && self.klik > 1)
+        })
     }
 
     /// Kursor bergerak di atas pet sejauh `jarak` piksel sprite.
@@ -754,7 +818,8 @@ impl Pet {
         let dasar = match self.keadaan {
             Tidur(_) => ayun(0.05, 3.6, t),
             Diam | Ekspresi(_) | Mendarat(_) | Tampil(_) => ayun(0.03, 2.6, t),
-            MainBar(_) | DiAtasBar(_) | Bertengger(_) => ayun(0.03, 2.0, t),
+            MainBar(_) | DiAtasBar(_) | Bertengger(_) | SelesaiGanggu(_) => ayun(0.03, 2.0, t),
+            Mengganggu(nama) => self.regang_ganggu(nama),
             Memanjat { .. } => ayun(0.07, 0.3, self.lama),
             Merosot => 0.05,
             TurunKeTepi => (0.16 * (1.0 - self.lama)).max(0.0),
@@ -799,6 +864,7 @@ impl Pet {
                 // Seirama dengan ayunan kaki di gambar `gantung-*`.
                 (self.lama / AYUNAN_GANTUNG * std::f64::consts::TAU).sin() * 3.5
             }
+            Keadaan::Mengganggu(nama) => self.condong_ganggu(nama),
             _ => 0.0,
         }
     }
@@ -912,6 +978,7 @@ impl Pet {
             Keadaan::Memanjat { .. } | Keadaan::Merosot | Keadaan::TurunKeTepi => {
                 self.bergeser_bermain(detik);
             }
+            Keadaan::Mengganggu(nama) => self.naik = self.lompatan_ganggu(nama),
             _ => {}
         }
     }
@@ -921,6 +988,7 @@ impl Pet {
         self.bergeser(lewat.as_secs_f64());
         self.menuju_intip = self.menuju_intip.saturating_sub(lewat);
         self.menuju_main = self.menuju_main.saturating_sub(lewat);
+        self.menuju_ganggu = self.menuju_ganggu.saturating_sub(lewat);
         self.sisa_klik = self.sisa_klik.saturating_sub(lewat);
         if self.sisa_klik.is_zero() {
             self.klik = 0;
@@ -936,6 +1004,7 @@ impl Pet {
         }
         match self.keadaan {
             Keadaan::Diam => self.pilih_kegiatan(),
+            Keadaan::Ekspresi(_) if self.klik_berlanjut() => self.bereaksi_pada_klik(),
             Keadaan::Ekspresi(_) => self.diam(),
             Keadaan::Merunduk("payung") => {
                 self.turun = 0.0;
@@ -965,6 +1034,7 @@ impl Pet {
             | Keadaan::DiAtasBar(_)
             | Keadaan::TurunKeTepi
             | Keadaan::Bertengger(_) => self.lanjut_bermain(),
+            Keadaan::Mengganggu(_) | Keadaan::SelesaiGanggu(_) => self.lanjut_mengganggu(),
             Keadaan::Keluar(_) => {
                 self.menuju_intip = self.menuju_intip.max(self.acak.sekitar(self.jeda_intip));
                 self.diam();
@@ -1010,7 +1080,7 @@ impl Pet {
     }
 
     fn pilih_kegiatan(&mut self) {
-        if self.coba_bermain() {
+        if self.coba_bermain() || self.coba_mengganggu() {
             return;
         }
         if !self.jeda_intip.is_zero()
@@ -1056,6 +1126,7 @@ impl Pet {
     fn ganti(&mut self, keadaan: Keadaan, sisa: Duration) {
         self.keadaan = keadaan;
         self.menunggu_putusan = false;
+        self.tingkat_klik = None;
         self.sisa = sisa;
         self.lama = 0.0;
         self.lirik = None;
@@ -1081,7 +1152,9 @@ impl Pet {
             | Keadaan::Keluar(nama)
             | Keadaan::MainBar(nama)
             | Keadaan::DiAtasBar(nama)
-            | Keadaan::Bertengger(nama) => nama,
+            | Keadaan::Bertengger(nama)
+            | Keadaan::Mengganggu(nama)
+            | Keadaan::SelesaiGanggu(nama) => nama,
             Keadaan::Jalan { .. } => "walk",
             Keadaan::Roket => "roket-terbang",
             Keadaan::DariLangit => "jatuh-panik",
@@ -1201,8 +1274,11 @@ mod tests {
         p.diklik();
         assert!(SAAT_DIKLIK.contains(&ekspresi(&p)));
         (0..3).for_each(|_| p.diklik());
+        assert!(SAAT_DIKLIK.contains(&ekspresi(&p)), "selesaikan dulu");
+        p.maju(Duration::from_millis(1_700));
         assert!(SAAT_KESAL.contains(&ekspresi(&p)));
         (0..4).for_each(|_| p.diklik());
+        p.maju(Duration::from_millis(2_050));
         assert!(SAAT_PUSING.contains(&ekspresi(&p)));
 
         // Klik yang jarang tidak pernah membuat kesal.
@@ -1211,6 +1287,33 @@ mod tests {
             p.keadaan = Keadaan::Diam;
             p.diklik();
             assert!(SAAT_DIKLIK.contains(&ekspresi(&p)));
+        }
+    }
+
+    #[test]
+    fn spam_klik_tidak_membuat_animasi_berganti_cepat() {
+        for jeda in [40, 90, 150, 250, 400] {
+            let mut p = pet(0);
+            p.diklik();
+            let (mut nama, mut sejak) = (ekspresi(&p), p.waktu);
+            let mut tingkat = p.tingkat_klik;
+            for _ in 0..20_000 / jeda {
+                for _ in 0..jeda / 5 {
+                    p.maju(Duration::from_millis(5));
+                    // `ekspresi` juga memastikan pet tidak sempat diam di antara dua reaksi.
+                    if ekspresi(&p) != nama {
+                        let lama = p.waktu - sejak;
+                        assert!(lama >= Duration::from_millis(890), "{nama} hanya {lama:?}");
+                        assert!(p.tingkat_klik >= tingkat, "tidak kembali senang");
+                        (nama, sejak, tingkat) = (ekspresi(&p), p.waktu, p.tingkat_klik);
+                    }
+                }
+                p.diklik();
+                assert_eq!(ekspresi(&p), nama, "klik tidak memotong animasi");
+            }
+            assert_eq!(tingkat, Some(TingkatKlik::Pusing));
+            p.maju(Duration::from_secs(4));
+            assert_eq!(p.tingkat_klik, None, "tenang setelah klik berhenti");
         }
     }
 
@@ -1566,6 +1669,10 @@ mod tests {
             bermain::DUDUK,
             bermain::SAAT_DIBUKA,
             bermain::SAAT_DITUTUP,
+            bermain::MUNCUL_DI_BAR,
+            ganggu::SAAT_MENGGANGGU,
+            ganggu::SAAT_DITANGGAPI,
+            ganggu::SAAT_DICUEKIN,
         ] {
             assert!(pilihan.len() >= 3, "{pilihan:?}");
             for nama in pilihan {

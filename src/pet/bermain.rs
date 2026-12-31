@@ -7,7 +7,7 @@ use std::time::Duration;
 use super::{Gerak, Keadaan, LAMA_MERUNDUK, Pegas, Pet, SAAT_JATUH, SELAMANYA};
 use crate::dunia::Dunia;
 
-const MUNCUL_DI_BAR: &[&str] = &["pintu-masuk", "portal-masuk", "asap-masuk"];
+pub(super) const MUNCUL_DI_BAR: &[&str] = &["pintu-masuk", "portal-masuk", "asap-masuk"];
 pub(super) const MAIN_BAR: &[&str] = &["bar-dorong", "bar-sandar", "bar-ketuk", "bar-panjat"];
 pub(super) const DI_ATAS_BAR: &[&str] = &["bar-gelantung", "bar-lambai", "bar-ngintip"];
 pub(super) const TURUN_DARI_BAR: &[&str] = &["bar-merosot", "jatuh-terbang", "jatuh-panik"];
@@ -33,6 +33,7 @@ const BARIS_DUDUK: f64 = 27.0;
 pub(super) enum Rencana {
     Bar { kanan: bool },
     Jendela(u64),
+    Ganggu,
 }
 
 /// Jendela tempat pet bertumpu.
@@ -130,6 +131,7 @@ impl Pet {
         let tujuan = match rencana {
             Rencana::Bar { kanan: false } => 0.0,
             Rencana::Bar { kanan: true } => self.batas,
+            Rencana::Ganggu => return false,
             Rencana::Jendela(id) => {
                 let Some(j) = self.dunia.cari(id).copied() else {
                     return false;
@@ -138,6 +140,12 @@ impl Pet {
                 (j.kiri + self.acak.antara(0, ruang) as f64).clamp(0.0, self.batas)
             }
         };
+        self.berangkat(rencana, tujuan);
+        true
+    }
+
+    /// Berjalan ke tempat rencana itu dilakukan.
+    pub(super) fn berangkat(&mut self, rencana: Rencana, tujuan: f64) {
         if (tujuan - self.x).abs() > 1.0 {
             self.hadap_kiri = tujuan < self.x;
             self.ganti(Keadaan::Jalan { tujuan }, SELAMANYA);
@@ -147,7 +155,6 @@ impl Pet {
             self.rencana = Some(rencana);
             self.tiba_di_tempat_main();
         }
-        true
     }
 
     /// Sudah sampai di bawah tempat bermain; sekarang pindah ke depan.
@@ -158,6 +165,11 @@ impl Pet {
                 self.masuk(nama, true);
             }
             Some(Rencana::Bar { .. }) => self.mulai_bermain(),
+            // Selalu datang dengan animasi: di luar Hyprland tidak diketahui apakah ia tertutup.
+            Some(Rencana::Ganggu) => {
+                let nama = self.pilih(MUNCUL_DI_BAR);
+                self.masuk(nama, true);
+            }
             Some(Rencana::Jendela(_)) => {
                 self.ganti(Keadaan::Merunduk("payung"), LAMA_MERUNDUK);
             }
@@ -176,6 +188,7 @@ impl Pet {
                 );
             }
             Some(Rencana::Jendela(id)) => self.turun_ke_jendela(id),
+            Some(Rencana::Ganggu) => self.mulai_mengganggu(),
             None => self.tampil(),
         }
     }

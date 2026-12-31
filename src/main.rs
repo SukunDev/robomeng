@@ -21,6 +21,9 @@ const JEDA_TIDUR: u64 = 180;
 /// Rata-rata jarak antar permainan dengan bar dan jendela, dalam detik, bila `--main` tidak diisi.
 const JEDA_MAIN: u64 = 300;
 
+/// Rata-rata jarak antar gangguan saat pengguna bekerja, dalam detik, bila `--ganggu` tidak diisi.
+const JEDA_GANGGU: u64 = 600;
+
 const BANTUAN: &str = "\
 robomeng: pet pixel art untuk desktop Wayland
 
@@ -29,6 +32,7 @@ Pemakaian: robomeng [opsi]
   --skala <1-16>       kelipatan ukuran gambar (bawaan: tampil 128 piksel)
   --intip <detik>      rata-rata jarak antar intipan ke depan jendela (bawaan: 180, 0 = mati)
   --main <detik>       rata-rata jarak antar permainan dengan bar dan jendela (bawaan: 300, 0 = mati)
+  --ganggu <detik>     rata-rata jarak antar gangguan saat Anda bekerja (bawaan: 600, 0 = mati)
   --tidur <detik>      pet tidur bila PC tidak disentuh selama ini (bawaan: 180, 0 = mati)
   --bantuan            tampilkan bantuan ini
 
@@ -49,6 +53,7 @@ fn mulai() -> Result<(), Box<dyn Error>> {
     let mut skala: Option<u32> = None;
     let mut jeda_intip = Duration::from_secs(JEDA_INTIP);
     let mut jeda_main = Duration::from_secs(JEDA_MAIN);
+    let mut jeda_ganggu = Duration::from_secs(JEDA_GANGGU);
     let mut jeda_tidur = Duration::from_secs(JEDA_TIDUR);
     let mut argumen = env::args_os().skip(1);
     while let Some(a) = argumen.next() {
@@ -66,6 +71,7 @@ fn mulai() -> Result<(), Box<dyn Error>> {
             }
             Some("--intip") => jeda_intip = detik("--intip", argumen.next())?,
             Some("--main") => jeda_main = detik("--main", argumen.next())?,
+            Some("--ganggu") => jeda_ganggu = detik("--ganggu", argumen.next())?,
             Some("--tidur") => jeda_tidur = detik("--tidur", argumen.next())?,
             Some("--bantuan" | "--help" | "-h") => {
                 println!("{BANTUAN}");
@@ -81,6 +87,7 @@ fn mulai() -> Result<(), Box<dyn Error>> {
     let skala = skala.unwrap_or((UKURAN_TAMPIL / karakter.tinggi).max(1));
     let mut pet = Pet::baru(karakter, jeda_intip);
     pet.atur_jeda_main(jeda_main);
+    pet.atur_jeda_ganggu(jeda_ganggu);
     layar::jalankan(pet, skala, jeda_tidur)
 }
 

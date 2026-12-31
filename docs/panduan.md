@@ -17,7 +17,7 @@ cargo test
 | Yang Anda lakukan | Reaksi pet |
 |---|---|
 | Klik | senang, tertawa, atau mengedip |
-| Klik beruntun 4 kali / 8 kali | kesal / pusing |
+| Klik beruntun 4 kali / 8 kali | kesal / pusing, setelah animasi yang sedang diputar selesai; tiap klik hanya membuatnya mengeper |
 | Usap dengan kursor | jatuh cinta |
 | Seret, atau tahan sebentar | terjepit di kepalanya, di mana pun ia dipegang; lalu bergelantungan, panik, kegirangan, ngambek, atau takut ketinggian, sambil terayun mengikuti arah |
 | Kocok ke kiri dan kanan | pusing |
@@ -38,6 +38,15 @@ Khusus Hyprland. Rata-rata tiap 5 menit (`--main <detik>`, `0` = mati) pet berma
 - **Jendela dibuka atau ditutup**: bereaksi bila pet sedang terlihat.
 
 Yang dibaca hanya letak jendela, bar, dan workspace. Judul dan isi jendela tidak dipakai. Selama bermain, klik diteruskan ke jendela, dan pet tidak bermain saat ada aplikasi layar penuh.
+
+## Mengganggu
+
+Rata-rata tiap 10 menit (`--ganggu <detik>`, `0` = mati), selagi Anda aktif di workspace mana pun, pet muncul di depan jendela di dekat kursor dan mencari perhatian: mengetuk layar, menempelkan muka, melompat heboh, atau meledek.
+
+- **Dekati dengan kursor**: ia puas, lalu pulang.
+- **Biarkan saja**: ia kesal atau lesu, lalu pulang sendiri setelah beberapa detik.
+
+Ia tidak menggerakkan kursor, tidak mengambil fokus, dan klik tetap diteruskan ke jendela. Ia tidak mengganggu saat ada aplikasi layar penuh atau saat PC ditinggal. Di luar Hyprland letak kursor tidak diketahui, jadi ia muncul di tempat acak dan selalu merasa dicuekin.
 
 ## Karakter
 
