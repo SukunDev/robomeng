@@ -144,7 +144,8 @@ impl Pet {
             self.keadaan,
             Keadaan::Diam | Keadaan::Ekspresi(_) | Keadaan::Jalan { .. }
         );
-        if santai && self.rencana.is_none() && self.tingkat_klik.is_none() {
+        let sibuk = self.rencana.is_some() || self.tingkat_klik.is_some() || self.makan.is_some();
+        if santai && !sibuk {
             self.bereaksi(pilihan, 1_600);
         }
     }

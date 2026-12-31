@@ -22,6 +22,11 @@ use std::{
 
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region},
+    data_device_manager::{
+        DataDeviceManagerState,
+        data_device::{DataDevice, DataDeviceHandler},
+        data_offer::{DataOfferHandler, DragOffer},
+    },
     delegate_dispatch2, delegate_registry,
     dispatch2::Dispatch2,
     output::{OutputHandler, OutputState},
@@ -35,7 +40,10 @@ use smithay_client_toolkit::{
         client::{
             Connection, QueueHandle,
             globals::registry_queue_init,
-            protocol::{wl_output, wl_pointer, wl_seat, wl_shm, wl_subsurface, wl_surface},
+            protocol::{
+                wl_data_device::WlDataDevice, wl_data_device_manager::DndAction, wl_output,
+                wl_pointer, wl_seat, wl_shm, wl_subsurface, wl_surface,
+            },
         },
         protocols::{
             ext::idle_notify::v1::client::{
@@ -94,6 +102,10 @@ const JEDA_DUNIA: Duration = Duration::from_millis(150);
 const TEBAL_BAR: i32 = 8;
 /// Pet berhenti melirik bila kursor diam selama ini.
 const KURSOR_DIAM: Duration = Duration::from_secs(2);
+/// Tipe data yang dikirim pengelola file saat menyeret file.
+const TIPE_FILE: &str = "text/uri-list";
+/// Jarak gulir panel sentuh yang setara dengan satu putaran roda.
+const JARAK_GULIR: f64 = 15.0;
 /// Kursor harus bergeser sejauh ini (piksel layar) supaya tekanan dianggap seretan, bukan klik.
 const JARAK_SERET: f64 = 6.0;
 /// Ditahan selama ini juga mengangkat pet, walau kursornya tidak bergeser.
@@ -162,6 +174,9 @@ struct Layar {
     seat: SeatState,
     bentuk_kursor: Option<CursorShapeManager>,
     penunjuk: Option<Penunjuk>,
+    /// Untuk file yang diseret ke pet; tidak ada bila compositor tidak mendukungnya.
+    pengelola_seret: Option<DataDeviceManagerState>,
+    penerima_seret: Option<DataDevice>,
     /// Posisi kursor terakhir di atas pet.
     sentuhan: Option<(f64, f64)>,
     tekanan: Option<Tekanan>,
@@ -242,6 +257,8 @@ pub fn jalankan(pet: Pet, skala: u32, opsi: &Opsi) -> Result<(), Box<dyn Error>>
         seat: SeatState::new(&global, &qh),
         bentuk_kursor: CursorShapeManager::bind(&global, &qh).ok(),
         penunjuk: None,
+        pengelola_seret: DataDeviceManagerState::bind(&global, &qh).ok(),
+        penerima_seret: None,
         sentuhan: None,
         tekanan: None,
         penutup: Vec::new(),
@@ -962,6 +979,8 @@ impl SeatHandler for Layar {
             return;
         }
         if let Ok(pointer) = self.seat.get_pointer(qh, &seat) {
+            let pengelola = self.pengelola_seret.as_ref();
+            self.penerima_seret = pengelola.map(|p| p.get_data_device(qh, &seat));
             let bentuk = self.bentuk_kursor.as_ref();
             let bentuk = bentuk.map(|b| b.get_shape_device(&pointer, qh));
             self.penunjuk = Some(Penunjuk {
@@ -1028,9 +1047,84 @@ impl PointerHandler for Layar {
                 PointerEventKind::Release {
                     button: BTN_LEFT, ..
                 } => self.lepaskan(true),
+                PointerEventKind::Axis { vertical: v, .. } => {
+                    // Panel sentuh tidak mengirim hitungan roda, hanya jaraknya.
+                    let putaran = match (v.value120, v.discrete) {
+                        (0, 0) => v.absolute / JARAK_GULIR,
+                        (0, n) => f64::from(n),
+                        (n, _) => f64::from(n) / 120.0,
+                    };
+                    if putaran != 0.0 {
+                        self.pet.digulir(putaran);
+                    }
+                }
                 _ => {}
             }
         }
+    }
+}
+
+impl Layar {
+    fn seretan(&self) -> Option<DragOffer> {
+        self.penerima_seret.as_ref()?.data().drag_offer()
+    }
+}
+
+/// Seretan dari aplikasi lain. Isinya tidak pernah diminta; cukup diketahui bahwa itu file.
+impl DataDeviceHandler for Layar {
+    fn enter(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlDataDevice,
+        _: f64,
+        _: f64,
+        _: &wl_surface::WlSurface,
+    ) {
+        let Some(s) = self.seretan() else {
+            return;
+        };
+        if s.with_mime_types(|m| m.iter().any(|m| m == TIPE_FILE)) {
+            s.accept_mime_type(s.serial, Some(TIPE_FILE.into()));
+            s.set_actions(DndAction::Copy, DndAction::Copy);
+            self.maju();
+            self.pet.file_datang();
+        } else {
+            s.accept_mime_type(s.serial, None);
+        }
+    }
+    fn leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {
+        self.maju();
+        self.pet.file_pergi();
+    }
+    fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice, _: f64, _: f64) {}
+    fn selection(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {}
+    fn drop_performed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {
+        if let Some(s) = self.seretan() {
+            // Tanpa `finish`, pengirimnya menganggap seretan batal, jadi filenya pasti utuh.
+            s.destroy();
+        }
+        self.maju();
+        self.pet.file_dilepas();
+    }
+}
+
+impl DataOfferHandler for Layar {
+    fn source_actions(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &mut DragOffer,
+        _: DndAction,
+    ) {
+    }
+    fn selected_action(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &mut DragOffer,
+        _: DndAction,
+    ) {
     }
 }
 

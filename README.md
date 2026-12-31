@@ -7,7 +7,7 @@ Robomeng adalah robot kucing pixel art yang berjalan di desktop Wayland. Ia mere
 ## Fitur
 
 - Berjalan di tepi bawah layar
-- Bereaksi saat diklik, diusap, diseret, atau dilempar
+- Bereaksi saat diklik, diusap, digulir, diseret, dilempar, atau diberi file
 - Mengintip ke depan jendela
 - Sesekali mencari perhatian saat Anda bekerja
 - Kepanasan saat CPU sibuk, kekenyangan saat RAM penuh, lemas saat baterai lemah

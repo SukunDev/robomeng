@@ -4,6 +4,7 @@
 mod bermain;
 mod ganggu;
 mod lapor;
+mod makan;
 mod sembunyi;
 mod suasana;
 
@@ -20,6 +21,7 @@ use crate::{
 };
 use bermain::{Pijakan, Rencana};
 pub use lapor::Laporan;
+use makan::Makan;
 pub use sembunyi::Coba;
 pub use suasana::Suasana;
 
@@ -340,6 +342,12 @@ pub struct Pet {
     tingkat_klik: Option<TingkatKlik>,
     sisa_klik: Duration,
     usapan: f64,
+    makan: Option<Makan>,
+    /// Putaran roda yang beruntun, dan kapan terakhir.
+    gulir: f64,
+    gulir_terakhir: Duration,
+    /// Reaksi terhadap putaran roda sedang diputar.
+    digulir_terus: bool,
     pengguna_pergi: bool,
     menunggu_putusan: bool,
     dunia: Dunia,
@@ -417,6 +425,10 @@ impl Pet {
             tingkat_klik: None,
             sisa_klik: Duration::ZERO,
             usapan: 0.0,
+            makan: None,
+            gulir: 0.0,
+            gulir_terakhir: Duration::ZERO,
+            digulir_terus: false,
             pengguna_pergi: false,
             menunggu_putusan: false,
             dunia: Dunia::default(),
@@ -1063,7 +1075,7 @@ impl Pet {
             Keadaan::Diam => self.pilih_kegiatan(),
             Keadaan::Ekspresi(_) if self.klik_berlanjut() => self.bereaksi_pada_klik(),
             Keadaan::Ekspresi(nama) => {
-                if !self.lanjut_joget(nama) {
+                if !self.lanjut_makan() && !self.lanjut_joget(nama) {
                     self.diam();
                 }
             }
@@ -1210,6 +1222,8 @@ impl Pet {
         self.keadaan = keadaan;
         self.menunggu_putusan = false;
         self.tingkat_klik = None;
+        self.makan = None;
+        self.digulir_terus = false;
         self.sisa = sisa;
         self.lama = 0.0;
         self.lirik = None;
@@ -1762,6 +1776,11 @@ mod tests {
             ganggu::SAAT_DITANGGAPI,
             ganggu::SAAT_DICUEKIN,
             suasana::SAAT_DICAS,
+            makan::FILE_DATANG,
+            makan::FILE_BATAL,
+            makan::FILE_DIMAKAN,
+            makan::SESUDAH_MAKAN,
+            makan::SAAT_DIGULIR,
             suasana::SAAT_DICABUT,
         ]
         .into_iter()

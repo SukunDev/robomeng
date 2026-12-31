@@ -20,6 +20,8 @@ cargo test
 | Klik beruntun 4 kali / 8 kali | kesal / pusing, setelah animasi yang sedang diputar selesai; tiap klik hanya membuatnya mengeper |
 | Usap dengan kursor | jatuh cinta |
 | Seret, atau tahan sebentar | terjepit di kepalanya, di mana pun ia dipegang; lalu bergelantungan, panik, kegirangan, ngambek, atau takut ketinggian, sambil terayun mengikuti arah |
+| Putar roda tetikus di atasnya | meregang atau tergencet mengikuti arahnya; bila diteruskan, kegelian |
+| Seret file ke atasnya | membuka mulut, lalu pura-pura memakannya. Filenya tidak dibaca dan tidak berubah |
 | Kocok ke kiri dan kanan | pusing |
 | Lepas atau lempar | jatuh, memantul, lalu mendarat |
 | Gerakkan kursor | matanya mengikuti (khusus Hyprland) |
