@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use super::{Keadaan, Pet, SELAMANYA, Suasana, bermain::MUNCUL_DI_BAR, pasangan};
+use crate::aplikasi::Kegiatan;
 
 /// Sedekat ini dari lantai, pet boleh langsung menghilang.
 const DEKAT_LANTAI: f64 = 12.0;
@@ -24,6 +25,10 @@ impl Coba {
             "panas" => Self::Suasana(Suasana::Panas),
             "kenyang" => Self::Suasana(Suasana::Kenyang),
             "musik" => Self::Suasana(Suasana::Musik),
+            "koding" => Self::Suasana(Suasana::Kerja(Kegiatan::Koding)),
+            "gambar" => Self::Suasana(Suasana::Kerja(Kegiatan::Menggambar)),
+            "game" => Self::Suasana(Suasana::Kerja(Kegiatan::Bermain)),
+            "baca" => Self::Suasana(Suasana::Kerja(Kegiatan::Membaca)),
             "lemas" => Self::Suasana(Suasana::BateraiLemah),
             _ => return None,
         })

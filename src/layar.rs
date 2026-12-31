@@ -74,6 +74,7 @@ use smithay_client_toolkit::{
 };
 
 use crate::{
+    aplikasi::{self, Kegiatan},
     dunia::{Dunia, Jendela},
     hyprland,
     kendali::{self, Penerima, Perintah},
@@ -280,6 +281,7 @@ pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dy
     pantau_jendela(&event_loop.handle())?;
     pantau_pc(&event_loop.handle())?;
     pantau_musik(&event_loop.handle())?;
+    pantau_aplikasi(&event_loop.handle())?;
     // Soketnya dihapus saat program selesai.
     let _penerima = terima_perintah(&event_loop.handle())?;
 
@@ -393,6 +395,22 @@ fn pantau_pc(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
         layar.maju();
         layar.pet.perbarui_kondisi(kondisi);
         TimeoutAction::ToDuration(pc::JEDA_PERIKSA)
+    })?;
+    Ok(())
+}
+
+/// Lihat aplikasi apa yang sedang dipakai, supaya pet bisa ikut-ikutan.
+fn pantau_aplikasi(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    let Some(socket) = hyprland::socket() else {
+        return Ok(());
+    };
+    let mut pemantau = aplikasi::Pemantau::default();
+    handle.insert_source(Timer::immediate(), move |_, _, layar| {
+        let aktif = hyprland::aplikasi_aktif(&socket);
+        let kegiatan = pemantau.olah(aktif.as_deref().and_then(Kegiatan::dari_aplikasi));
+        layar.maju();
+        layar.pet.atur_kegiatan(kegiatan);
+        TimeoutAction::ToDuration(aplikasi::JEDA_PERIKSA)
     })?;
     Ok(())
 }

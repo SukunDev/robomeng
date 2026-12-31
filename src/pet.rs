@@ -1161,11 +1161,13 @@ impl Pet {
             self.ganti(Keadaan::Tidur(nama), LAMA_TIDUR);
             return;
         }
-        let lama = self.acak.lama(if self.suasana.is_empty() {
-            LAMA_DIAM_MS
-        } else {
-            LAMA_DIAM_SUASANA_MS
-        });
+        let lama = self
+            .acak
+            .lama(if self.suasana.iter().any(Suasana::mendesak) {
+                LAMA_DIAM_SUASANA_MS
+            } else {
+                LAMA_DIAM_MS
+            });
         self.ganti(Keadaan::Diam, lama);
     }
 

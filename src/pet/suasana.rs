@@ -4,7 +4,7 @@
 use std::f64::consts::TAU;
 
 use super::{Keadaan, Pet, bermain::Rencana};
-use crate::pc::Kondisi;
+use crate::{aplikasi::Kegiatan, pc::Kondisi};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Suasana {
@@ -12,6 +12,8 @@ pub enum Suasana {
     Panas,
     Kenyang,
     Musik,
+    /// Meniru yang sedang dikerjakan pengguna.
+    Kerja(Kegiatan),
 }
 
 pub(super) const SAAT_DICAS: &[&str] = &["cas-colok", "cas-isi", "cas-otot"];
@@ -30,11 +32,25 @@ const DUA_KETUKAN: f64 = 0.48;
 
 /// Dari 100 kali memilih kegiatan, sebanyak ini mengikuti suasana.
 const PELUANG: u64 = 70;
+const PELUANG_KERJA: u64 = 40;
 
 impl Suasana {
     #[cfg(test)]
-    pub(super) const SEMUA: [Self; 4] =
-        [Self::BateraiLemah, Self::Panas, Self::Kenyang, Self::Musik];
+    pub(super) const SEMUA: [Self; 8] = [
+        Self::BateraiLemah,
+        Self::Panas,
+        Self::Kenyang,
+        Self::Musik,
+        Self::Kerja(Kegiatan::Koding),
+        Self::Kerja(Kegiatan::Menggambar),
+        Self::Kerja(Kegiatan::Bermain),
+        Self::Kerja(Kegiatan::Membaca),
+    ];
+
+    /// Suasana yang mendesak lebih sering ditampilkan daripada meniru pekerjaan pengguna.
+    pub(super) fn mendesak(&self) -> bool {
+        !matches!(self, Self::Kerja(_))
+    }
 
     pub(super) fn mulai(self) -> &'static [&'static str] {
         match self {
@@ -42,6 +58,7 @@ impl Suasana {
             Self::Panas => &["panas-sadar", "panas-ngebul", "panas"],
             Self::Kenyang => &["kenyang-sendawa", "kenyang-buncit", "kenyang-cegukan"],
             Self::Musik => &["musik-pasang", "musik-dengar", "musik-jentik"],
+            Self::Kerja(_) => &["kerja-lirik", "kerja-ikut", "kerja-siap"],
         }
     }
 
@@ -51,6 +68,12 @@ impl Suasana {
             Self::Panas => &["panas-kipas", "panas-lap", "panas-megap", "panas-ngebul"],
             Self::Kenyang => &["kenyang-elus", "kenyang-cegukan", "kenyang-buncit"],
             Self::Musik => JOGET,
+            Self::Kerja(k) => match k {
+                Kegiatan::Koding => &["koding-ngetik", "koding-kopi", "koding-mikir"],
+                Kegiatan::Menggambar => &["gambar-lukis", "gambar-bingkai", "gambar-palet"],
+                Kegiatan::Bermain => &["game-stik", "game-menang", "game-kalah"],
+                Kegiatan::Membaca => &["baca-buku", "baca-kaca", "baca-gulir"],
+            },
         }
     }
 
@@ -60,6 +83,7 @@ impl Suasana {
             Self::Panas => &["panas-lega", "panas-minum", "bangun-regang"],
             Self::Kenyang => &["kenyang-kempis", "tertawa", "bangun-regang"],
             Self::Musik => &["musik-lepas", "musik-bungkuk", "musik-lagi"],
+            Self::Kerja(_) => &["kerja-beres", "bangun-regang", "tutup-dadah"],
         }
     }
 }
@@ -109,6 +133,21 @@ impl Pet {
         }
     }
 
+    /// Yang sedang dikerjakan pengguna, ditebak dari aplikasinya.
+    pub fn atur_kegiatan(&mut self, kegiatan: Option<Kegiatan>) {
+        let baru = kegiatan.map(Suasana::Kerja);
+        let lama = self.suasana.iter().find(|s| !s.mendesak()).copied();
+        if lama == baru || lama.is_some_and(|l| self.dipaksa.contains(&l)) {
+            return;
+        }
+        if let Some(l) = lama {
+            self.atur_suasana(l, false);
+        }
+        if let Some(b) = baru {
+            self.atur_suasana(b, true);
+        }
+    }
+
     pub fn atur_musik(&mut self, main: bool) {
         let paksa = self.dipaksa.contains(&Suasana::Musik);
         self.atur_suasana(Suasana::Musik, main || paksa);
@@ -117,7 +156,8 @@ impl Pet {
     /// Selama musik masih main, joget disambung tanpa berhenti dulu, kecuali sesekali.
     pub(super) fn lanjut_joget(&mut self, nama: &str) -> bool {
         let menari = JOGET.contains(&nama) || Suasana::Musik.mulai().contains(&nama);
-        let hanya_musik = self.suasana == [Suasana::Musik];
+        let mut mendesak = self.suasana.iter().filter(|s| s.mendesak());
+        let hanya_musik = mendesak.next() == Some(&Suasana::Musik) && mendesak.next().is_none();
         if !menari || !hanya_musik || self.pengguna_pergi || self.acak.antara(0, 99) >= 80 {
             return false;
         }
@@ -133,13 +173,19 @@ impl Pet {
             self.berangkat(Rencana::Lapor, tujuan);
             return true;
         }
-        // Baterai lemah didahulukan; selebihnya bergantian.
-        let s = match self.suasana.as_slice() {
-            [] => return false,
-            aktif if aktif.contains(&Suasana::BateraiLemah) => Suasana::BateraiLemah,
-            aktif => aktif[self.acak.antara(0, aktif.len() as u64 - 1) as usize],
-        };
-        if self.acak.antara(0, 99) >= PELUANG {
+        // Baterai lemah didahulukan, lalu suasana lain bergantian, baru meniru pengguna.
+        let mut calon = self.suasana.clone();
+        if calon.contains(&Suasana::BateraiLemah) {
+            calon = vec![Suasana::BateraiLemah];
+        } else if calon.iter().any(Suasana::mendesak) {
+            calon.retain(Suasana::mendesak);
+        }
+        if calon.is_empty() {
+            return false;
+        }
+        let s = calon[self.acak.antara(0, calon.len() as u64 - 1) as usize];
+        let peluang = if s.mendesak() { PELUANG } else { PELUANG_KERJA };
+        if self.acak.antara(0, 99) >= peluang {
             return false;
         }
         let ms = self.acak.antara(2_000, 4_000);
@@ -161,6 +207,9 @@ pub(super) fn gerak(nama: &str, t: f64) -> Option<(f64, f64)> {
         "joget-tangan" => (0.06 * ayun(DUA_KETUKAN), 0.0),
         "joget-angguk" => (0.04 * ayun(DUA_KETUKAN), 0.0),
         "joget-gitar" => (0.04 * ayun(DUA_KETUKAN), 2.0 * ayun(DUA_KETUKAN * 2.0)),
+        "koding-ngetik" => (0.015 * ayun(0.26), 0.0),
+        "game-stik" => (0.03 * ayun(0.3), 2.0 * ayun(0.6)),
+        "game-menang" => (0.07 * ayun(0.36), 0.0),
         "kenyang-buncit" => (0.03 * ayun(0.96), 0.0),
         _ => return None,
     })
@@ -242,6 +291,27 @@ mod tests {
         assert!(SAAT_DICAS.contains(&ekspresi(&p)));
         p.perbarui_kondisi(k(false));
         assert!(SAAT_DICABUT.contains(&ekspresi(&p)));
+    }
+
+    #[test]
+    fn kegiatan_berganti_dan_kalah_oleh_yang_mendesak() {
+        let mut p = pet();
+        p.atur_kegiatan(Some(Kegiatan::Koding));
+        assert!(
+            Suasana::Kerja(Kegiatan::Koding)
+                .mulai()
+                .contains(&ekspresi(&p))
+        );
+        p.atur_kegiatan(Some(Kegiatan::Membaca));
+        assert_eq!(p.suasana, [Suasana::Kerja(Kegiatan::Membaca)]);
+        p.atur_suasana(Suasana::Panas, true);
+        let baca = Suasana::Kerja(Kegiatan::Membaca).selama();
+        for _ in 0..20_000 {
+            p.maju(POTONGAN);
+            assert!(!matches!(p.keadaan, Keadaan::Ekspresi(n) if baca.contains(&n)));
+        }
+        p.atur_kegiatan(None);
+        assert_eq!(p.suasana, [Suasana::Panas]);
     }
 
     #[test]

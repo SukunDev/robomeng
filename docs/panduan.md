@@ -63,16 +63,29 @@ Angkanya dibaca tiap 2 detik dari `/proc` dan `/sys`, jadi ini juga jalan di lua
 
 Selama ada pemutar yang memutar musik atau video, pet memakai headphone lalu berjoget. Ia berhenti saat musiknya dijeda. Yang dibaca lewat D-Bus (MPRIS) hanya status putarnya; judul lagu tidak dibaca. Pemutar seperti Spotify, mpv dengan plugin MPRIS, dan browser biasanya mendukung ini.
 
+## Meniru pekerjaan Anda
+
+Khusus Hyprland. Setelah sebuah aplikasi dipakai sekitar 15 detik, pet sesekali ikut-ikutan:
+
+| Aplikasi | Pet |
+|---|---|
+| Editor kode dan terminal | mengetik di laptop, minum kopi, berpikir |
+| Aseprite, GIMP, Krita, Blender, dan sejenisnya | melukis di kanvas, membingkai dengan tangan, memegang palet |
+| Steam dan game | bermain dengan stik, menang, kalah |
+| Browser dan pembaca dokumen | membaca buku, memakai kaca pembesar, menggulir ponsel |
+
+Yang dibaca hanya nama aplikasi yang aktif. Daftarnya ada di `src/aplikasi.rs`.
+
 ## Perintah
 
 Pet yang sedang berjalan bisa diperintah dari terminal atau tombol pintas:
 
 ```sh
 robomeng --kirim ganti          # sembunyi, atau muncul lagi
-robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas, musik
+robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas, musik, koding, gambar, game, baca
 ```
 
-`panas`, `kenyang`, `lemas`, dan `musik` menyala sampai dikirim sekali lagi. Pasang `robomeng --kirim ganti` di tombol pintas compositor untuk menyembunyikan pet dengan cepat.
+Selain `ganggu` dan `main`, reaksi menyala sampai dikirim sekali lagi. Pasang `robomeng --kirim ganti` di tombol pintas compositor untuk menyembunyikan pet dengan cepat.
 
 ## Karakter
 
