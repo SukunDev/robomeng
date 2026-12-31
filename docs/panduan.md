@@ -25,7 +25,7 @@ Lalu jalankan `robomeng` dari autostart compositor, supaya pet muncul tiap login
 | Yang Anda lakukan | Reaksi pet |
 |---|---|
 | Klik | senang, tertawa, atau mengedip |
-| Klik beruntun 4 kali / 8 kali | kesal / pusing, setelah animasi yang sedang diputar selesai; tiap klik hanya membuatnya mengeper |
+| Klik beruntun (spam) | satu animasi, lalu marah terus sampai Anda berhenti; bila di-spam lagi dalam semenit, pusing terus. Tiap klik hanya membuatnya mengeper |
 | Klik kanan | mukanya menampilkan jam; klik lagi untuk baterai (B), CPU (C), lalu RAM (R) |
 | Usap dengan kursor | jatuh cinta |
 | Seret, atau tahan sebentar | terjepit di kepalanya, di mana pun ia dipegang; lalu bergelantungan, panik, kegirangan, ngambek, atau takut ketinggian, sambil terayun mengikuti arah |

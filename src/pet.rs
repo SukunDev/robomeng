@@ -149,12 +149,14 @@ const JEDA_KOCOK: Duration = Duration::from_millis(700);
 
 /// Klik yang berjarak kurang dari ini dihitung beruntun.
 const JEDA_KLIK: Duration = Duration::from_millis(2_500);
-const KLIK_KESAL: u32 = 4;
-const KLIK_PUSING: u32 = 8;
+/// Klik beruntun sebanyak ini dianggap spam.
+const KLIK_SPAM: u32 = 4;
+/// Spam berikutnya dalam waktu ini membuat pet pusing, bukan kesal.
+const INGAT_SPAM: Duration = Duration::from_secs(60);
 /// Reaksi klik tampil paling sedikit selama ini sebelum naik ke tingkat berikutnya.
 const REAKSI_KLIK_MIN_MS: u64 = 900;
 /// Klik sebaru ini saat reaksi berakhir berarti pengguna masih mengeklik.
-const MASIH_DIKLIK: Duration = Duration::from_millis(500);
+const MASIH_DIKLIK: Duration = Duration::from_millis(800);
 /// Panjang usapan, dalam piksel sprite, sampai pet merasa disayang.
 const USAPAN_CINTA: f64 = 90.0;
 
@@ -321,16 +323,6 @@ enum TingkatKlik {
     Pusing,
 }
 
-impl TingkatKlik {
-    fn dari(klik: u32) -> Self {
-        match klik {
-            KLIK_PUSING.. => Self::Pusing,
-            KLIK_KESAL.. => Self::Kesal,
-            _ => Self::Senang,
-        }
-    }
-}
-
 /// Pengenal kelompok pilihan animasi: isi pertama dan jumlahnya.
 type Kelompok = (&'static str, usize);
 
@@ -368,6 +360,10 @@ pub struct Pet {
     klik: u32,
     /// Reaksi klik yang sedang diputar: senang, kesal, atau pusing.
     tingkat_klik: Option<TingkatKlik>,
+    /// Animasi kesal atau pusing yang dipertahankan selama spam ini.
+    animasi_spam: Option<&'static str>,
+    /// Kapan spam sebelumnya berakhir.
+    spam_terakhir: Option<Duration>,
     sisa_klik: Duration,
     usapan: f64,
     makan: Option<Makan>,
@@ -463,6 +459,8 @@ impl Pet {
             lirik: None,
             klik: 0,
             tingkat_klik: None,
+            animasi_spam: None,
+            spam_terakhir: None,
             sisa_klik: Duration::ZERO,
             usapan: 0.0,
             makan: None,
@@ -652,7 +650,7 @@ impl Pet {
         };
         // Animasinya tidak diganti di tiap klik; badannya saja yang mengeper.
         self.kenyal.laju = (self.kenyal.laju - 1.8).max(-3.0);
-        if TingkatKlik::dari(self.klik) > sekarang {
+        if self.tingkat_sekarang() > sekarang {
             // Naik tingkat begitu putaran animasi yang sekarang selesai.
             let ms = REAKSI_KLIK_MIN_MS.max((self.lama * 1_000.0) as u64);
             let sampai = self.lama_utuh(nama, ms);
@@ -661,23 +659,59 @@ impl Pet {
         }
     }
 
-    fn bereaksi_pada_klik(&mut self) {
-        let tingkat = TingkatKlik::dari(self.klik);
-        match tingkat {
-            TingkatKlik::Senang => self.bereaksi(SAAT_DIKLIK, 1_800),
-            TingkatKlik::Kesal => self.bereaksi(SAAT_KESAL, 2_000),
-            TingkatKlik::Pusing => self.bereaksi(SAAT_PUSING, 3_000),
+    fn tingkat_sekarang(&self) -> TingkatKlik {
+        let baru_saja = |t: Duration| self.waktu - t < INGAT_SPAM;
+        if self.klik < KLIK_SPAM {
+            TingkatKlik::Senang
+        } else if self.spam_terakhir.is_some_and(baru_saja) {
+            TingkatKlik::Pusing
+        } else {
+            TingkatKlik::Kesal
         }
+    }
+
+    fn bereaksi_pada_klik(&mut self) {
+        self.rencana = None;
+        let tingkat = self.tingkat_sekarang();
+        let (pilihan, ms) = match tingkat {
+            TingkatKlik::Senang => (SAAT_DIKLIK, 1_800),
+            TingkatKlik::Kesal => (SAAT_KESAL, 2_000),
+            TingkatKlik::Pusing => (SAAT_PUSING, 3_000),
+        };
+        let nama = match self.animasi_spam {
+            Some(nama) => nama,
+            None => self.pilih(pilihan),
+        };
+        if tingkat > TingkatKlik::Senang {
+            self.animasi_spam = Some(nama);
+        }
+        self.berekspresi(nama, ms);
         self.tingkat_klik = Some(tingkat);
     }
 
-    /// Reaksi klik selesai, tetapi pengguna masih mengeklik atau sudah membuatnya naik tingkat.
-    fn klik_berlanjut(&self) -> bool {
-        self.tingkat_klik.is_some_and(|t| {
-            self.klik > 0
-                && (TingkatKlik::dari(self.klik) > t
-                    || self.sisa_klik + MASIH_DIKLIK > JEDA_KLIK && self.klik > 1)
-        })
+    /// Reaksi klik selesai satu putaran. Selama pengguna masih mengeklik, animasi yang sama diteruskan,
+    /// kecuali saat pertama kali berubah menjadi kesal atau pusing.
+    fn lanjut_klik(&mut self, nama: &str) -> bool {
+        let Some(tingkat) = self.tingkat_klik.filter(|_| self.klik > 1) else {
+            return false;
+        };
+        if self.tingkat_sekarang() > tingkat {
+            self.bereaksi_pada_klik();
+            return true;
+        }
+        let masih = self.sisa_klik + MASIH_DIKLIK > JEDA_KLIK;
+        if masih {
+            self.sisa = self.lama_utuh(nama, 0);
+        }
+        masih
+    }
+
+    fn akhiri_klik(&mut self) {
+        if self.klik >= KLIK_SPAM {
+            self.spam_terakhir = Some(self.waktu);
+        }
+        self.klik = 0;
+        self.animasi_spam = None;
     }
 
     /// Kursor bergerak di atas pet sejauh `jarak` piksel sprite.
@@ -689,7 +723,7 @@ impl Pet {
         self.usapan += jarak;
         if self.usapan >= USAPAN_CINTA {
             self.usapan = 0.0;
-            self.klik = 0;
+            self.akhiri_klik();
             self.bereaksi(SAAT_CINTA, 2_600);
         }
     }
@@ -708,7 +742,7 @@ impl Pet {
             terakhir: self.waktu,
             ..Gerak::default()
         };
-        self.klik = 0;
+        self.akhiri_klik();
         self.rencana = None;
         self.pijakan = None;
         self.turun = 0.0;
@@ -894,6 +928,10 @@ impl Pet {
     fn bereaksi(&mut self, pilihan: &[&'static str], ms: u64) {
         self.rencana = None;
         let nama = self.pilih(pilihan);
+        self.berekspresi(nama, ms);
+    }
+
+    fn berekspresi(&mut self, nama: &'static str, ms: u64) {
         self.ganti(Keadaan::Ekspresi(nama), self.lama_utuh(nama, ms));
         // Mengeper sedikit, supaya pergantian pose tidak terasa patah.
         self.kenyal.laju -= 1.8;
@@ -1153,7 +1191,7 @@ impl Pet {
         self.menuju_kejar = self.menuju_kejar.saturating_sub(lewat);
         self.sisa_klik = self.sisa_klik.saturating_sub(lewat);
         if self.sisa_klik.is_zero() {
-            self.klik = 0;
+            self.akhiri_klik();
         }
         self.sisa_frame = self.sisa_frame.saturating_sub(lewat);
         if self.sisa_frame.is_zero() {
@@ -1166,10 +1204,11 @@ impl Pet {
         }
         match self.keadaan {
             Keadaan::Diam => self.pilih_kegiatan(),
-            Keadaan::Ekspresi(_) if self.klik_berlanjut() => self.bereaksi_pada_klik(),
             Keadaan::Ekspresi(nama) => {
-                let lanjut =
-                    self.lanjut_makan() || self.lanjut_tertunda() || self.lanjut_joget(nama);
+                let lanjut = self.lanjut_klik(nama)
+                    || self.lanjut_makan()
+                    || self.lanjut_tertunda()
+                    || self.lanjut_joget(nama);
                 if !lanjut {
                     self.diam();
                 }
@@ -1508,52 +1547,63 @@ mod tests {
         }
     }
 
-    #[test]
-    fn klik_beruntun_membuat_kesal_lalu_pusing() {
-        let mut p = pet(0);
-        p.diklik();
-        assert!(SAAT_DIKLIK.contains(&ekspresi(&p)));
-        (0..3).for_each(|_| p.diklik());
-        assert!(SAAT_DIKLIK.contains(&ekspresi(&p)), "selesaikan dulu");
-        p.maju(Duration::from_millis(1_700));
-        assert!(SAAT_KESAL.contains(&ekspresi(&p)));
-        (0..4).for_each(|_| p.diklik());
-        p.maju(Duration::from_millis(2_050));
-        assert!(SAAT_PUSING.contains(&ekspresi(&p)));
-
-        // Klik yang jarang tidak pernah membuat kesal.
-        for _ in 0..10 {
-            p.maju(Duration::from_secs(3));
-            p.keadaan = Keadaan::Diam;
+    /// Klik tiap `jeda` ms selama `lama` detik. Mengembalikan animasi yang tampil, tanpa pengulangan
+    /// berturut-turut.
+    fn spam(p: &mut Pet, jeda: u64, lama: u64) -> Vec<&'static str> {
+        let mut tampil: Vec<&str> = Vec::new();
+        for _ in 0..lama * 1_000 / jeda {
             p.diklik();
-            assert!(SAAT_DIKLIK.contains(&ekspresi(&p)));
+            for _ in 0..jeda / 5 {
+                // `ekspresi` juga memastikan pet tidak sempat diam di antaranya.
+                let nama = ekspresi(p);
+                if tampil.last() != Some(&nama) {
+                    tampil.push(nama);
+                }
+                p.maju(Duration::from_millis(5));
+            }
+        }
+        tampil
+    }
+
+    #[test]
+    fn spam_pertama_marah_terus_dan_spam_kedua_pusing_terus() {
+        for jeda in [40, 90, 150, 250, 400, 700] {
+            let mut p = pet(0);
+            for (ke, terus) in [SAAT_KESAL, SAAT_PUSING, SAAT_PUSING].iter().enumerate() {
+                let tampil = spam(&mut p, jeda, 20);
+                assert_eq!(tampil.len(), 2, "spam ke-{ke}, jeda {jeda}: {tampil:?}");
+                assert!(SAAT_DIKLIK.contains(&tampil[0]));
+                assert!(terus.contains(&tampil[1]), "spam ke-{ke}: {tampil:?}");
+                p.maju(Duration::from_secs(6));
+                assert_eq!(p.tingkat_klik, None, "tenang setelah klik berhenti");
+                p.diam();
+            }
+            // Setelah lama dibiarkan, pet sudah memaafkan.
+            p.maju(INGAT_SPAM);
+            p.diam();
+            assert!(SAAT_KESAL.contains(&spam(&mut p, jeda, 10)[1]));
         }
     }
 
     #[test]
-    fn spam_klik_tidak_membuat_animasi_berganti_cepat() {
-        for jeda in [40, 90, 150, 250, 400] {
-            let mut p = pet(0);
+    fn jeda_singkat_di_tengah_spam_tidak_mengganti_animasi() {
+        let mut p = pet(0);
+        let marah = spam(&mut p, 100, 8)[1];
+        for _ in 0..5 {
+            p.maju(Duration::from_millis(2_300));
             p.diklik();
-            let (mut nama, mut sejak) = (ekspresi(&p), p.waktu);
-            let mut tingkat = p.tingkat_klik;
-            for _ in 0..20_000 / jeda {
-                for _ in 0..jeda / 5 {
-                    p.maju(Duration::from_millis(5));
-                    // `ekspresi` juga memastikan pet tidak sempat diam di antara dua reaksi.
-                    if ekspresi(&p) != nama {
-                        let lama = p.waktu - sejak;
-                        assert!(lama >= Duration::from_millis(890), "{nama} hanya {lama:?}");
-                        assert!(p.tingkat_klik >= tingkat, "tidak kembali senang");
-                        (nama, sejak, tingkat) = (ekspresi(&p), p.waktu, p.tingkat_klik);
-                    }
-                }
-                p.diklik();
-                assert_eq!(ekspresi(&p), nama, "klik tidak memotong animasi");
-            }
-            assert_eq!(tingkat, Some(TingkatKlik::Pusing));
-            p.maju(Duration::from_secs(4));
-            assert_eq!(p.tingkat_klik, None, "tenang setelah klik berhenti");
+            assert_eq!(ekspresi(&p), marah);
+        }
+    }
+
+    #[test]
+    fn klik_yang_jarang_tidak_membuat_kesal() {
+        let mut p = pet(0);
+        for _ in 0..10 {
+            p.diklik();
+            assert!(SAAT_DIKLIK.contains(&ekspresi(&p)));
+            p.maju(Duration::from_secs(3));
+            p.diam();
         }
     }
 
