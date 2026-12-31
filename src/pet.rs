@@ -171,6 +171,13 @@ enum Keadaan {
     /// Turun dari atas layar ke tepi atas jendela, lalu duduk atau bergantung di sana.
     TurunKeTepi,
     Bertengger(&'static str),
+    /// Berdiri di tepi atas jendela.
+    DiTepi(&'static str),
+    /// `tujuan` diukur dari kiri jendela, supaya ikut terbawa bila jendelanya digeser.
+    JalanDiTepi {
+        nama: &'static str,
+        tujuan: f64,
+    },
     /// Mencari perhatian pengguna yang sedang bekerja.
     Mengganggu(&'static str),
     /// Berhenti mengganggu: puas karena ditanggapi, atau kesal karena dicuekin.
@@ -473,7 +480,7 @@ impl Pet {
             MainBar(_) | Memanjat { .. } | DiAtasBar(_) | Merosot | TurunKeTepi | Bertengger(_) => {
                 true
             }
-            Mengganggu(_) | SelesaiGanggu(_) => true,
+            Mengganggu(_) | SelesaiGanggu(_) | DiTepi(_) | JalanDiTepi { .. } => true,
             Masuk(_) => !self.ke_depan,
             Keluar(_) => self.ke_depan,
             Diam
@@ -832,7 +839,7 @@ impl Pet {
     pub fn gambar(&self) -> (&Frame, bool) {
         let menyamping = matches!(
             self.keadaan,
-            Keadaan::Jalan { .. } | Keadaan::Diseret(TERAYUN)
+            Keadaan::Jalan { .. } | Keadaan::JalanDiTepi { .. } | Keadaan::Diseret(TERAYUN)
         );
         let di_dinding = matches!(
             self.keadaan,
@@ -858,11 +865,12 @@ impl Pet {
             Diam | Ekspresi(_) | Mendarat(_) | Tampil(_) => ayun(0.03, 2.6, t),
             MainBar(_) | DiAtasBar(_) | Bertengger(_) | SelesaiGanggu(_) => ayun(0.03, 2.0, t),
             Mengganggu(nama) => self.regang_ganggu(nama),
+            DiTepi(_) => ayun(0.03, 2.0, t),
             Memanjat { .. } => ayun(0.07, 0.3, self.lama),
             Merosot => 0.05,
             TurunKeTepi => (0.16 * (1.0 - self.lama)).max(0.0),
             // Paling rendah saat kedua kaki menapak, paling tinggi saat kaki berpapasan.
-            Jalan { .. } => -ayun(0.045, SATU_LANGKAH, self.lama),
+            Jalan { .. } | JalanDiTepi { .. } => -ayun(0.045, SATU_LANGKAH, self.lama),
             // Bobot badannya membuat pet yang digantung sedikit memanjang.
             Diseret(_) => 0.06 + (self.gerak.vy / 1_600.0).clamp(-0.08, 0.12),
             Jatuh(_) => (self.gerak.vy.abs() / LAJU_BENTUR_KERAS).min(1.0) * 0.2,
@@ -903,6 +911,9 @@ impl Pet {
                 (self.lama / AYUNAN_GANTUNG * std::f64::consts::TAU).sin() * 3.5
             }
             Keadaan::Mengganggu(nama) => self.condong_ganggu(nama),
+            // Nyaris jatuh, lalu menyeimbangkan diri.
+            Keadaan::DiTepi("tepi-goyah") => (self.lama * 13.0).sin() * 4.5,
+            Keadaan::JalanDiTepi { .. } => (self.lama * 4.4).sin() * 1.6,
             Keadaan::Ekspresi(nama) => suasana::gerak(nama, self.lama).map_or(0.0, |g| g.1),
             _ => 0.0,
         }
@@ -1019,6 +1030,9 @@ impl Pet {
                 self.bergeser_bermain(detik);
             }
             Keadaan::Mengganggu(nama) => self.naik = self.lompatan_ganggu(nama),
+            Keadaan::Bertengger(_) | Keadaan::DiTepi(_) | Keadaan::JalanDiTepi { .. } => {
+                self.bergeser_di_tepi(detik);
+            }
             _ => {}
         }
     }
@@ -1085,6 +1099,7 @@ impl Pet {
             Keadaan::MainBar(_)
             | Keadaan::DiAtasBar(_)
             | Keadaan::TurunKeTepi
+            | Keadaan::DiTepi(_)
             | Keadaan::Bertengger(_) => self.lanjut_bermain(),
             Keadaan::Mengganggu(_) | Keadaan::SelesaiGanggu(_) => self.lanjut_mengganggu(),
             Keadaan::Keluar(_) => {
@@ -1113,6 +1128,7 @@ impl Pet {
             | Keadaan::Memanjat { .. }
             | Keadaan::Merosot
             | Keadaan::Sembunyi
+            | Keadaan::JalanDiTepi { .. }
             | Keadaan::Payung => self.sisa = SELAMANYA,
         }
     }
@@ -1217,6 +1233,8 @@ impl Pet {
             | Keadaan::MainBar(nama)
             | Keadaan::DiAtasBar(nama)
             | Keadaan::Bertengger(nama)
+            | Keadaan::DiTepi(nama)
+            | Keadaan::JalanDiTepi { nama, .. }
             | Keadaan::Mengganggu(nama)
             | Keadaan::SelesaiGanggu(nama) => nama,
             Keadaan::Jalan { .. } => "walk",
@@ -1731,6 +1749,9 @@ mod tests {
             bermain::TURUN_DARI_BAR,
             bermain::GANTUNG,
             bermain::DUDUK,
+            bermain::BERDIRI,
+            bermain::JALAN_DI_TEPI,
+            bermain::DI_UJUNG,
             bermain::SAAT_DIBUKA,
             bermain::SAAT_DITUTUP,
             bermain::MUNCUL_DI_BAR,

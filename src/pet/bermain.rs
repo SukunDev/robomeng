@@ -4,7 +4,9 @@
 
 use std::time::Duration;
 
-use super::{Gerak, Keadaan, LAMA_MERUNDUK, Laporan, Pegas, Pet, SAAT_JATUH, SELAMANYA};
+use super::{
+    Gerak, Keadaan, LAJU_JALAN, LAMA_MERUNDUK, Laporan, Pegas, Pet, SAAT_JATUH, SELAMANYA,
+};
 use crate::dunia::Dunia;
 
 pub(super) const MUNCUL_DI_BAR: &[&str] = &["pintu-masuk", "portal-masuk", "asap-masuk"];
@@ -19,6 +21,10 @@ pub(super) const GANTUNG: &[&str] = &[
     "gantung-kelelawar",
 ];
 pub(super) const DUDUK: &[&str] = &["duduk-ayun", "duduk-lambai", "duduk-ngemil"];
+/// Berdiri dari duduk, berjalan di tepi atas jendela, lalu sampai di ujungnya.
+pub(super) const BERDIRI: &[&str] = &["bangun-regang", "kerja-siap", "berbinar"];
+pub(super) const JALAN_DI_TEPI: &[&str] = &["tepi-seimbang", "tepi-santai", "tepi-tegang"];
+pub(super) const DI_UJUNG: &[&str] = &["tepi-intip", "tepi-goyah", "tepi-pandang"];
 pub(super) const SAAT_DIBUKA: &[&str] = &["buka-terlonjak", "buka-tepuk", "buka-selidik"];
 pub(super) const SAAT_DITUTUP: &[&str] = &["tutup-dadah", "tutup-cari", "tutup-lesu"];
 
@@ -28,6 +34,11 @@ const LAMA_TURUN: f64 = 0.75;
 /// Baris sprite yang menempel di tepi jendela, dari atas: tangan saat bergantung, pantat saat duduk.
 const BARIS_TANGAN: f64 = 2.0;
 const BARIS_DUDUK: f64 = 27.0;
+const BARIS_KAKI: f64 = 31.0;
+/// Laju tubuh naik saat berdiri dan turun saat duduk, dalam piksel sprite per detik.
+const LAJU_BERDIRI: f64 = 26.0;
+const JARAK_TEPI_MIN: f64 = 16.0;
+const JARAK_TEPI_MAKS: f64 = 140.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Rencana {
@@ -44,6 +55,8 @@ pub(super) struct Pijakan {
     gantung: bool,
     /// Letak pet dari kiri jendela.
     geser: f64,
+    /// Baris sprite yang menempel di tepi. Bergeser halus antara duduk dan berdiri.
+    baris: f64,
 }
 
 impl Pet {
@@ -55,10 +68,17 @@ impl Pet {
         };
         match self.dunia.cari(p.id).copied() {
             Some(j) => {
+                let mut p = p;
+                if !p.gantung {
+                    // Jendelanya bisa menyempit.
+                    let ruang = (j.lebar - f64::from(self.karakter.lebar)).max(0.0);
+                    p.geser = p.geser.clamp(0.0, ruang);
+                }
+                self.pijakan = Some(p);
                 // Jendelanya digeser: ikut terbawa.
                 self.x = (j.kiri + p.geser).clamp(0.0, self.batas);
-                if matches!(self.keadaan, Keadaan::Bertengger(_)) {
-                    self.naik = self.tinggi_pijakan(j.atas, p.gantung);
+                if self.di_tepi() {
+                    self.naik = self.tinggi_pijakan(j.atas, p.baris);
                 }
             }
             None => self.lepas_pijakan(0.0),
@@ -208,13 +228,80 @@ impl Pet {
             id,
             gantung,
             geser: self.x - j.kiri,
+            baris: if gantung { BARIS_TANGAN } else { BARIS_DUDUK },
         });
         self.condong = Pegas::default();
         self.ganti(Keadaan::TurunKeTepi, Duration::from_secs_f64(LAMA_TURUN));
     }
 
-    fn tinggi_pijakan(&self, tepi: f64, gantung: bool) -> f64 {
-        let baris = if gantung { BARIS_TANGAN } else { BARIS_DUDUK };
+    /// Sedang bertumpu di tepi jendela, bukan sedang menuju ke sana.
+    fn di_tepi(&self) -> bool {
+        matches!(
+            self.keadaan,
+            Keadaan::Bertengger(_) | Keadaan::DiTepi(_) | Keadaan::JalanDiTepi { .. }
+        )
+    }
+
+    /// Gerak yang berlangsung terus selama pet berada di tepi jendela.
+    pub(super) fn bergeser_di_tepi(&mut self, detik: f64) {
+        let Some(mut p) = self.pijakan else {
+            return;
+        };
+        let Some(j) = self.dunia.cari(p.id).copied() else {
+            return;
+        };
+        if !p.gantung {
+            let duduk = matches!(self.keadaan, Keadaan::Bertengger(_));
+            let tujuan = if duduk { BARIS_DUDUK } else { BARIS_KAKI };
+            let langkah = LAJU_BERDIRI * detik;
+            p.baris += (tujuan - p.baris).clamp(-langkah, langkah);
+        }
+        let mut sampai = false;
+        if let Keadaan::JalanDiTepi { tujuan, .. } = self.keadaan {
+            let langkah = LAJU_JALAN * detik;
+            let sisa = tujuan - p.geser;
+            sampai = sisa.abs() <= langkah;
+            p.geser += sisa.clamp(-langkah, langkah);
+            self.x = (j.kiri + p.geser).clamp(0.0, self.batas);
+        }
+        self.pijakan = Some(p);
+        self.naik = self.tinggi_pijakan(j.atas, p.baris);
+        if sampai {
+            let nama = self.pilih(DI_UJUNG);
+            self.ganti(Keadaan::DiTepi(nama), self.lama_utuh(nama, 1_200));
+            self.kenyal.laju = -1.8;
+        }
+    }
+
+    /// Berjalan ke arah yang ruangnya lebih lapang. `false` bila jendelanya terlalu sempit.
+    fn jalan_di_tepi(&mut self) -> bool {
+        let Some(p) = self.pijakan else {
+            return false;
+        };
+        let Some(j) = self.dunia.cari(p.id).copied() else {
+            return false;
+        };
+        // Jendela bisa sebagian di luar layar.
+        let kiri = (-j.kiri).max(0.0);
+        let kanan = (j.lebar - f64::from(self.karakter.lebar)).min(self.batas - j.kiri);
+        let ke_kiri = p.geser - kiri > kanan - p.geser;
+        let jarak = if ke_kiri {
+            p.geser - kiri
+        } else {
+            kanan - p.geser
+        };
+        if jarak < JARAK_TEPI_MIN {
+            return false;
+        }
+        let jarak = jarak.min(JARAK_TEPI_MAKS);
+        self.hadap_kiri = ke_kiri;
+        let nama = self.pilih(JALAN_DI_TEPI);
+        let tujuan = p.geser + if ke_kiri { -jarak } else { jarak };
+        self.ganti(Keadaan::JalanDiTepi { nama, tujuan }, SELAMANYA);
+        true
+    }
+
+    fn tinggi_pijakan(&self, tepi: f64, baris: f64) -> f64 {
         (tepi - f64::from(self.karakter.tinggi) + baris).clamp(0.0, self.langit)
     }
 
@@ -247,8 +334,9 @@ impl Pet {
                 }
             }
             Keadaan::TurunKeTepi => {
-                if let Some(j) = self.pijakan.and_then(|p| self.dunia.cari(p.id)).copied() {
-                    let tujuan = self.tinggi_pijakan(j.atas, self.bergantung());
+                let pijakan = self.pijakan;
+                if let Some((p, j)) = pijakan.and_then(|p| Some((p, *self.dunia.cari(p.id)?))) {
+                    let tujuan = self.tinggi_pijakan(j.atas, p.baris);
                     let t = (self.lama / LAMA_TURUN).min(1.0);
                     self.naik = tujuan + (self.di_luar_layar() - tujuan) * (1.0 - t).powi(3);
                 }
@@ -302,7 +390,23 @@ impl Pet {
             }
             Keadaan::Bertengger(_) if self.sisa_main > 0 => {
                 self.sisa_main -= 1;
-                self.bertengger();
+                if self.bergantung() || self.acak.antara(0, 99) < 35 {
+                    self.bertengger();
+                } else {
+                    let nama = self.pilih(BERDIRI);
+                    self.ganti(Keadaan::DiTepi(nama), self.lama_utuh(nama, 0));
+                }
+            }
+            Keadaan::DiTepi(nama) if BERDIRI.contains(&nama) => {
+                if !self.jalan_di_tepi() {
+                    self.bertengger();
+                }
+            }
+            // Dari ujung: duduk lagi, atau terpeleset ke arah jalannya.
+            Keadaan::DiTepi(_) if self.acak.antara(0, 99) < 50 => self.bertengger(),
+            Keadaan::DiTepi(_) => {
+                let arah = if self.hadap_kiri { -1.0 } else { 1.0 };
+                self.lepas_pijakan(70.0 * arah);
             }
             Keadaan::Bertengger(_) => {
                 let vx = self.acak.antara(0, 160) as f64 - 80.0;
@@ -427,6 +531,37 @@ mod tests {
             assert!(!p.bertumpu());
             sampai(&mut p, |p| p.keadaan == Keadaan::Diam);
         }
+    }
+
+    #[test]
+    fn berjalan_di_tepi_atas_jendela() {
+        let mut p = pet(Dunia {
+            jendela: vec![jendela(7, 150.0)],
+            ..Dunia::default()
+        });
+        let (mut kiri, mut kanan) = (false, false);
+        for _ in 0..12 {
+            sampai(&mut p, |p| matches!(p.keadaan, Keadaan::JalanDiTepi { .. }));
+            p.maju(Duration::from_millis(400));
+            while matches!(p.keadaan, Keadaan::JalanDiTepi { .. }) {
+                let x = p.x();
+                p.maju(POTONGAN);
+                assert_eq!(p.naik() + 32.0 - BARIS_KAKI, 150.0, "kakinya di tepi");
+                assert!((p.x() - x).abs() < 0.3, "tidak melompat");
+                assert!(
+                    (4.0..=4.0 + 440.0 - 32.0).contains(&p.x()),
+                    "tetap di jendela"
+                );
+                assert!(p.di_depan() && !p.bisa_disentuh());
+                kiri |= p.x() < x;
+                kanan |= p.x() > x;
+            }
+            assert!(matches!(p.keadaan, Keadaan::DiTepi(n) if DI_UJUNG.contains(&n)));
+        }
+        assert!(kiri && kanan);
+        sampai(&mut p, |p| matches!(p.keadaan, Keadaan::JalanDiTepi { .. }));
+        p.perbarui_dunia(Dunia::default());
+        assert!(matches!(p.keadaan, Keadaan::Jatuh(_)), "jendelanya ditutup");
     }
 
     #[test]

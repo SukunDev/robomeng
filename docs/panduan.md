@@ -34,7 +34,7 @@ Pet tidak mengambil fokus keyboard. Hanya kotak pet yang menerima klik, dan hany
 Khusus Hyprland. Rata-rata tiap 5 menit (`--main <detik>`, `0` = mati) pet bermain dengan yang ada di layar:
 
 - **Bar** di kiri atau kanan: mendorong, bersandar, mengetuk, atau memanjat, lalu bergelantungan, melambai, atau mengintip ke baliknya.
-- **Tepi atas jendela**: duduk bila ada ruang di atasnya, bergantung bila mepet ke tepi layar. Ia ikut terbawa bila jendelanya digeser, dan jatuh bila jendelanya hilang.
+- **Tepi atas jendela**: duduk bila ada ruang di atasnya, lalu kadang berdiri dan berjalan menyusuri tepinya sampai ke ujung; bergantung bila mepet ke tepi layar. Ia ikut terbawa bila jendelanya digeser, dan jatuh bila jendelanya hilang.
 - **Jendela dibuka atau ditutup**: bereaksi bila pet sedang terlihat.
 
 Yang dibaca hanya letak jendela, bar, dan workspace. Judul dan isi jendela tidak dipakai. Selama bermain, klik diteruskan ke jendela, dan pet tidak bermain saat ada aplikasi layar penuh.
