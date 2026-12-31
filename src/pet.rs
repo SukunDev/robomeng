@@ -7,6 +7,8 @@ mod lapor;
 mod makan;
 mod sembunyi;
 mod suasana;
+#[cfg(test)]
+mod uji_acak;
 
 use std::{
     collections::HashMap,
