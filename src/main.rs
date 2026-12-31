@@ -38,6 +38,7 @@ Pemakaian: robomeng [opsi]
                        \"warna <nama>\",
                        \"ingatkan <lama>\" (25 = menit, 90d = detik, 2j = jam),
                        \"ingatkan batal\",
+                       info (jam, lalu baterai, CPU, dan RAM),
                        sukses atau gagal (kabar pekerjaan, misalnya build),
                        atau \"coba <reaksi>\": ganggu, main, panas, kenyang, lemas, musik,
                        koding, gambar, game, baca, malam, pesta

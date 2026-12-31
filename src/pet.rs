@@ -3,6 +3,7 @@
 
 mod bermain;
 mod ganggu;
+mod info;
 mod lapor;
 mod makan;
 mod sembunyi;
@@ -18,6 +19,7 @@ use std::{
 
 use crate::{
     dunia::Dunia,
+    pc::Angka,
     sprite::{Frame, Karakter},
     waktu::Waktu,
     warna::Warna,
@@ -196,6 +198,8 @@ enum Keadaan {
     Mengganggu(&'static str),
     /// Berhenti mengganggu: puas karena ditanggapi, atau kesal karena dicuekin.
     SelesaiGanggu(&'static str),
+    /// Mukanya menampilkan jam atau keadaan PC.
+    Info(&'static str),
     /// Tidak terlihat sampai dipanggil lagi.
     Sembunyi,
     Tidur(&'static str),
@@ -399,6 +403,10 @@ pub struct Pet {
     /// Kabar yang sedang disampaikan; kosong bila pet datang untuk mengganggu.
     melapor: Option<Laporan>,
     dicas: Option<bool>,
+    /// Angka CPU, RAM, dan baterai; kosong bila tidak dipantau.
+    angka: Option<Angka>,
+    urutan_info: usize,
+    layar_info: Vec<Frame>,
     dinding_kanan: bool,
     /// Babak bermain yang tersisa.
     sisa_main: u32,
@@ -473,6 +481,9 @@ impl Pet {
             sembunyi: false,
             melapor: None,
             dicas: None,
+            angka: None,
+            urutan_info: 0,
+            layar_info: Vec::new(),
             dinding_kanan: false,
             sisa_main: 0,
             tembus: None,
@@ -525,6 +536,7 @@ impl Pet {
             | Merunduk(_)
             | MunculLagi
             | Sembunyi
+            | Info(_)
             | DariLangit => false,
         }
     }
@@ -534,7 +546,7 @@ impl Pet {
         self.bisa_bereaksi()
             || matches!(
                 self.keadaan,
-                Keadaan::Diseret(_) | Keadaan::Jatuh(_) | Keadaan::Mendarat(_)
+                Keadaan::Diseret(_) | Keadaan::Jatuh(_) | Keadaan::Mendarat(_) | Keadaan::Info(_)
             )
     }
 
@@ -913,7 +925,7 @@ impl Pet {
             Diam | Ekspresi(_) | Mendarat(_) | Tampil(_) => ayun(0.03, 2.6, t),
             MainBar(_) | DiAtasBar(_) | Bertengger(_) | SelesaiGanggu(_) => ayun(0.03, 2.0, t),
             Mengganggu(nama) => self.regang_ganggu(nama),
-            DiTepi(_) => ayun(0.03, 2.0, t),
+            DiTepi(_) | Info(_) => ayun(0.03, 2.0, t),
             Memanjat { .. } => ayun(0.07, 0.3, self.lama),
             Merosot => 0.05,
             TurunKeTepi => (0.16 * (1.0 - self.lama)).max(0.0),
@@ -976,7 +988,7 @@ impl Pet {
         use Keadaan::*;
         !matches!(
             self.keadaan,
-            Diam | Ekspresi(_) | Tidur(_) | Mendarat(_) | Tampil(_) | Sembunyi
+            Diam | Ekspresi(_) | Tidur(_) | Mendarat(_) | Tampil(_) | Sembunyi | Info(_)
         ) || matches!(self.keadaan, Ekspresi(n) if suasana::gerak(n, 0.0).is_some())
             || self.tembus.is_some()
             || self.kenyal.bergerak(0.0)
@@ -1142,6 +1154,7 @@ impl Pet {
             }
             Keadaan::Muncul("intip") => self.muncul_lagi(),
             Keadaan::Muncul(_) => self.tampil(),
+            Keadaan::Info(_) => self.diam(),
             Keadaan::Tampil(_) => self.pulang(),
             Keadaan::Masuk("roket-masuk") => self.ganti(Keadaan::Roket, SELAMANYA),
             Keadaan::Masuk(_) if self.sembunyi => self.lenyap(),
@@ -1298,6 +1311,9 @@ impl Pet {
     }
 
     fn animasi(&self) -> &[Frame] {
+        if matches!(self.keadaan, Keadaan::Info(_)) {
+            return &self.layar_info;
+        }
         self.karakter.animasi(match self.keadaan {
             Keadaan::Diam => self.lirik.map_or("idle", Arah::animasi),
             Keadaan::Ekspresi(nama)
@@ -1315,6 +1331,7 @@ impl Pet {
             | Keadaan::DiTepi(nama)
             | Keadaan::JalanDiTepi { nama, .. }
             | Keadaan::Mengganggu(nama)
+            | Keadaan::Info(nama)
             | Keadaan::SelesaiGanggu(nama) => nama,
             Keadaan::Jalan { .. } => "walk",
             Keadaan::Roket => "roket-terbang",
@@ -1843,6 +1860,7 @@ mod tests {
             ganggu::SAAT_DICUEKIN,
             suasana::SAAT_DICAS,
             lapor::SAAT_MENCATAT,
+            info::SAAT_INFO,
             makan::FILE_DATANG,
             makan::FILE_BATAL,
             makan::FILE_DIMAKAN,

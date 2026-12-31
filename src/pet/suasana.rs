@@ -4,7 +4,11 @@
 use std::f64::consts::TAU;
 
 use super::{Keadaan, Laporan, Pet};
-use crate::{aplikasi::Kegiatan, pc::Kondisi, waktu::Waktu};
+use crate::{
+    aplikasi::Kegiatan,
+    pc::{Angka, Kondisi},
+    waktu::Waktu,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Suasana {
@@ -112,6 +116,10 @@ impl Pet {
             (Some(true), Some(false)) if !k.baterai_lemah => self.bereaksi_santai(SAAT_DICABUT),
             _ => {}
         }
+    }
+
+    pub fn catat_angka(&mut self, a: Angka) {
+        self.angka = Some(a);
     }
 
     /// Suasana ini benar-benar mulai atau selesai.

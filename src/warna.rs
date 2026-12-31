@@ -51,9 +51,13 @@ impl Warna {
         }
     }
 
+    pub fn mata(self) -> ([u8; 4], [u8; 4]) {
+        let p = self.palet();
+        (bgr(p[4]), bgr(p[5]))
+    }
+
     /// Ubah piksel BGRA dari warna ini ke warna `baru`. Warna di luar palet dibiarkan.
     pub fn tukar(self, baru: Self, piksel: &mut [u8]) {
-        let bgr = |w: u32| [w as u8, (w >> 8) as u8, (w >> 16) as u8, 0xff];
         let (dari, ke) = (self.palet().map(bgr), baru.palet().map(bgr));
         for p in piksel.as_chunks_mut::<4>().0 {
             if let Some(i) = dari.iter().position(|w| w == p) {
@@ -61,6 +65,10 @@ impl Warna {
             }
         }
     }
+}
+
+fn bgr(w: u32) -> [u8; 4] {
+    [w as u8, (w >> 8) as u8, (w >> 16) as u8, 0xff]
 }
 
 #[cfg(test)]

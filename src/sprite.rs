@@ -152,6 +152,11 @@ impl Karakter {
         self.warna = baru;
     }
 
+    /// Warna mata yang terang dan yang redup, dalam urutan byte piksel.
+    pub fn warna_mata(&self) -> ([u8; 4], [u8; 4]) {
+        self.warna.mata()
+    }
+
     pub fn punya(&self, animasi: &str) -> bool {
         self.animasi.contains_key(animasi)
     }

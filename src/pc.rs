@@ -20,6 +20,14 @@ pub struct Kondisi {
     pub dicas: Option<bool>,
 }
 
+/// Angka terakhir, masing-masing dari 0 sampai 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Angka {
+    pub cpu: f64,
+    pub ram: f64,
+    pub baterai: Option<f64>,
+}
+
 struct Ambang {
     nyala: f64,
     padam: f64,
@@ -55,6 +63,7 @@ impl Ambang {
 #[derive(Default)]
 pub struct Pemantau {
     kondisi: Kondisi,
+    pub angka: Angka,
     /// Waktu CPU sejak menyala: seluruhnya dan yang menganggur.
     cpu_lalu: Option<(u64, u64)>,
     hitung_cpu: u32,
@@ -88,14 +97,17 @@ impl Pemantau {
                 let nganggur = baru.1.saturating_sub(lalu.1);
                 if semua > 0 {
                     let sibuk = 1.0 - nganggur as f64 / semua as f64;
+                    self.angka.cpu = sibuk;
                     CPU_SIBUK.periksa(&mut k.cpu_sibuk, &mut self.hitung_cpu, sibuk);
                 }
             }
             self.cpu_lalu = Some(baru);
         }
         if let Some(terpakai) = ram_terpakai(meminfo) {
+            self.angka.ram = terpakai;
             RAM_PENUH.periksa(&mut k.ram_penuh, &mut self.hitung_ram, terpakai);
         }
+        self.angka.baterai = baterai.map(|(isi, _)| isi);
         k.dicas = baterai.map(|(_, dicas)| dicas);
         k.baterai_lemah = baterai.is_some_and(|(isi, dicas)| {
             let batas = if k.baterai_lemah {

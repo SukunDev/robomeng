@@ -9,6 +9,7 @@ pub const JEDA_PERIKSA: Duration = Duration::from_secs(20);
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Waktu {
     pub jam: i8,
+    pub menit: i8,
     /// Sudah waktunya tidur.
     pub larut: bool,
     /// Malam tahun baru atau hari pertamanya.
@@ -28,6 +29,7 @@ impl Waktu {
         let pesta = hari_pertama || ((bulan, tanggal) == (12, 31) && jam >= 18);
         Self {
             jam,
+            menit,
             // Di malam tahun baru orang memang sengaja begadang.
             larut: !pesta && !(5..23).contains(&jam),
             pesta,

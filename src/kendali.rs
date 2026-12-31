@@ -29,6 +29,7 @@ pub enum Perintah {
     Warna(Warna),
     Ingatkan(Duration),
     BatalIngatkan,
+    Info,
 }
 
 impl Perintah {
@@ -37,6 +38,7 @@ impl Perintah {
             "sembunyi" => Self::Sembunyi,
             "tampil" => Self::Tampil,
             "ganti" => Self::Ganti,
+            "info" => Self::Info,
             "sukses" => Self::Kabar(Laporan::Sukses),
             "gagal" => Self::Kabar(Laporan::Gagal),
             lain => match lain.split_once(' ')? {

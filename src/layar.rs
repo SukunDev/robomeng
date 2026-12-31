@@ -66,7 +66,7 @@ use smithay_client_toolkit::{
     seat::{
         Capability, SeatHandler, SeatState,
         pointer::{
-            BTN_LEFT, PointerEvent, PointerEventKind, PointerHandler,
+            BTN_LEFT, BTN_RIGHT, PointerEvent, PointerEventKind, PointerHandler,
             cursor_shape::CursorShapeManager,
         },
     },
@@ -425,6 +425,7 @@ fn pantau_pc(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     handle.insert_source(Timer::immediate(), move |_, _, layar| {
         let kondisi = pemantau.periksa();
         layar.maju();
+        layar.pet.catat_angka(pemantau.angka);
         layar.pet.perbarui_kondisi(kondisi);
         TimeoutAction::ToDuration(pc::JEDA_PERIKSA)
     })?;
@@ -571,7 +572,13 @@ impl Layar {
                 pet.mencatat();
             }
             Perintah::BatalIngatkan => self.pengingat.clear(),
+            Perintah::Info => self.tunjukkan_info(),
         }
+    }
+
+    fn tunjukkan_info(&mut self) {
+        let w = Waktu::sekarang();
+        self.pet.tunjukkan_info(w.jam, w.menit);
     }
 
     /// Letak kursor hanya dipantau saat pet diam, jadi bisa usang saat ada yang perlu dikabarkan.
@@ -1120,6 +1127,9 @@ impl PointerHandler for Layar {
                 PointerEventKind::Release {
                     button: BTN_LEFT, ..
                 } => self.lepaskan(true),
+                PointerEventKind::Press {
+                    button: BTN_RIGHT, ..
+                } if self.tekanan.is_none() => self.tunjukkan_info(),
                 PointerEventKind::Axis { vertical: v, .. } => {
                     // Panel sentuh tidak mengirim hitungan roda, hanya jaraknya.
                     let putaran = match (v.value120, v.discrete) {

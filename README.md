@@ -8,6 +8,7 @@ Robomeng adalah robot kucing pixel art yang berjalan di desktop Wayland. Ia mere
 
 - Berjalan di tepi bawah layar, bermain bola, meniup gelembung, atau menyiram tanaman
 - Bereaksi saat diklik, diusap, digulir, diseret, dilempar, atau diberi file
+- Menampilkan jam, baterai, CPU, dan RAM di mukanya saat diklik kanan
 - Mengintip ke depan jendela
 - Sesekali mencari perhatian saat Anda bekerja
 - Kepanasan saat CPU sibuk, kekenyangan saat RAM penuh, lemas saat baterai lemah
@@ -41,7 +42,7 @@ cargo run --release
 | `--main <detik>` | 300; `0` untuk mati |
 | `--ganggu <detik>` | 600; `0` untuk mati |
 | `--tanpa <daftar>` | Tidak ada; pilihannya `pc`, `musik`, `kerja`, `waktu` |
-| `--kirim <perintah>` | `sembunyi`, `tampil`, `ganti`, `sukses`, `gagal`, `"warna <nama>"`, `"ingatkan <menit>"`, atau `"coba <reaksi>"` |
+| `--kirim <perintah>` | `sembunyi`, `tampil`, `ganti`, `sukses`, `gagal`, `"warna <nama>"`, `"ingatkan <menit>"`, `info`, atau `"coba <reaksi>"` |
 | `--tidur <detik>` | 180; `0` untuk mati |
 
 Opsi yang sama bisa ditulis di `~/.config/robomeng/robomeng.conf`.
