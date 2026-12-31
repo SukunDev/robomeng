@@ -5,7 +5,7 @@
 
 use std::{f64::consts::TAU, time::Duration};
 
-use super::{Keadaan, Pet, SELAMANYA, bermain::Rencana, suasana::LAPOR_BATERAI};
+use super::{Keadaan, Laporan, Pet, SELAMANYA, bermain::Rencana, suasana::gerak};
 
 const LOMPAT: &str = "ganggu-heboh";
 const LEDEK: &str = "ganggu-ledek";
@@ -82,19 +82,18 @@ impl Pet {
     }
 
     /// Pet sudah muncul di depan jendela.
-    pub(super) fn mulai_mengganggu(&mut self, melapor: bool) {
+    pub(super) fn mulai_mengganggu(&mut self, melapor: Option<Laporan>) {
         self.melapor = melapor;
         self.ditanggapi = false;
-        self.sisa_main = 1 + self.acak.antara(0, 1) as u32;
+        self.sisa_main = match melapor {
+            Some(l) => l.babak(),
+            None => 1 + self.acak.antara(0, 1) as u32,
+        };
         self.ganggu_lagi();
     }
 
     fn ganggu_lagi(&mut self) {
-        let nama = self.pilih(if self.melapor {
-            LAPOR_BATERAI
-        } else {
-            SAAT_MENGGANGGU
-        });
+        let nama = self.pilih(self.melapor.map_or(SAAT_MENGGANGGU, Laporan::animasi));
         self.ganti(Keadaan::Mengganggu(nama), self.lama_utuh(nama, 2_000));
         self.kenyal.laju = -2.5;
     }
@@ -107,6 +106,12 @@ impl Pet {
                 if self.sisa_main > 0 {
                     self.sisa_main -= 1;
                     self.ganggu_lagi();
+                    return;
+                }
+                if self.melapor.is_some() && !self.ditanggapi {
+                    // Kabarnya sudah disampaikan; tidak perlu kesal.
+                    self.menunggu_putusan = true;
+                    self.sisa = SELAMANYA;
                     return;
                 }
                 let nama = self.pilih(if self.ditanggapi {
@@ -139,7 +144,7 @@ impl Pet {
             LOMPAT => -0.07 * ayun(LAMA_LOMPAT),
             // Menekan mukanya ke layar, makin gepeng lalu mengendur.
             TEMPEL => -0.05 * (1.0 - ayun(1.92)),
-            _ => -0.015 * (1.0 - ayun(1.2)),
+            _ => gerak(nama, self.lama).map_or(-0.015 * (1.0 - ayun(1.2)), |g| g.0),
         }
     }
 
@@ -147,7 +152,7 @@ impl Pet {
         if nama == LEDEK {
             (self.lama / 0.6 * TAU).sin() * 3.0
         } else {
-            0.0
+            gerak(nama, self.lama).map_or(0.0, |g| g.1)
         }
     }
 }

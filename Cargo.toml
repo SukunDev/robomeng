@@ -8,6 +8,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 png = "0.18.1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.158"

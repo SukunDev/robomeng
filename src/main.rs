@@ -7,6 +7,7 @@ mod musik;
 mod pc;
 mod pet;
 mod sprite;
+mod waktu;
 
 use std::{env, error::Error, ffi::OsString, path::PathBuf, process::ExitCode, time::Duration};
 
@@ -40,8 +41,9 @@ Pemakaian: robomeng [opsi]
   --tidur <detik>      pet tidur bila PC tidak disentuh selama ini (bawaan: 180, 0 = mati)
   --kirim <perintah>   kirim perintah ke pet yang sedang berjalan, lalu selesai:
                        sembunyi, tampil, ganti (sembunyi atau tampil),
+                       sukses atau gagal (kabar pekerjaan, misalnya build),
                        atau \"coba <reaksi>\": ganggu, main, panas, kenyang, lemas, musik,
-                       koding, gambar, game, baca
+                       koding, gambar, game, baca, malam, pesta
   --bantuan            tampilkan bantuan ini
 
 Hentikan dengan Ctrl+C.";

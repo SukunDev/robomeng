@@ -13,6 +13,7 @@ Robomeng adalah robot kucing pixel art yang berjalan di desktop Wayland. Ia mere
 - Kepanasan saat CPU sibuk, kekenyangan saat RAM penuh, lemas saat baterai lemah
 - Berjoget saat ada musik
 - Meniru pekerjaan Anda di Hyprland: koding, menggambar, bermain game, atau membaca
+- Mengabarkan build yang sukses atau gagal, dan mengingatkan tidur saat larut malam
 - Tidur setelah PC tidak disentuh
 - Mengikuti gerakan kursor di Hyprland
 - Bermain dengan bar dan jendela di Hyprland
@@ -38,7 +39,7 @@ cargo run --release
 | `--intip <detik>` | 180; `0` untuk mati |
 | `--main <detik>` | 300; `0` untuk mati |
 | `--ganggu <detik>` | 600; `0` untuk mati |
-| `--kirim <perintah>` | `sembunyi`, `tampil`, `ganti`, atau `"coba <reaksi>"` |
+| `--kirim <perintah>` | `sembunyi`, `tampil`, `ganti`, `sukses`, `gagal`, atau `"coba <reaksi>"` |
 | `--tidur <detik>` | 180; `0` untuk mati |
 
 ## Status

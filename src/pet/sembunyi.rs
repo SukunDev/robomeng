@@ -29,6 +29,8 @@ impl Coba {
             "gambar" => Self::Suasana(Suasana::Kerja(Kegiatan::Menggambar)),
             "game" => Self::Suasana(Suasana::Kerja(Kegiatan::Bermain)),
             "baca" => Self::Suasana(Suasana::Kerja(Kegiatan::Membaca)),
+            "malam" => Self::Suasana(Suasana::Larut),
+            "pesta" => Self::Suasana(Suasana::Pesta),
             "lemas" => Self::Suasana(Suasana::BateraiLemah),
             _ => return None,
         })
@@ -60,6 +62,7 @@ impl Pet {
 
     pub(super) fn menghilang(&mut self) {
         self.rencana = None;
+        self.pindah = None;
         self.naik = 0.0;
         let nama = self.pilih(MUNCUL_DI_BAR);
         // Menghilang di lapisan yang sekarang.

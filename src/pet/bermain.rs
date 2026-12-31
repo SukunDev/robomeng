@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use super::{Gerak, Keadaan, LAMA_MERUNDUK, Pegas, Pet, SAAT_JATUH, SELAMANYA};
+use super::{Gerak, Keadaan, LAMA_MERUNDUK, Laporan, Pegas, Pet, SAAT_JATUH, SELAMANYA};
 use crate::dunia::Dunia;
 
 pub(super) const MUNCUL_DI_BAR: &[&str] = &["pintu-masuk", "portal-masuk", "asap-masuk"];
@@ -31,13 +31,10 @@ const BARIS_DUDUK: f64 = 27.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Rencana {
-    Bar {
-        kanan: bool,
-    },
+    Bar { kanan: bool },
     Jendela(u64),
     Ganggu,
-    /// Memberi tahu bahwa baterai lemah.
-    Lapor,
+    Lapor(Laporan),
 }
 
 /// Jendela tempat pet bertumpu.
@@ -135,7 +132,7 @@ impl Pet {
         let tujuan = match rencana {
             Rencana::Bar { kanan: false } => 0.0,
             Rencana::Bar { kanan: true } => self.batas,
-            Rencana::Ganggu | Rencana::Lapor => return false,
+            Rencana::Ganggu | Rencana::Lapor(_) => return false,
             Rencana::Jendela(id) => {
                 let Some(j) = self.dunia.cari(id).copied() else {
                     return false;
@@ -170,7 +167,7 @@ impl Pet {
             }
             Some(Rencana::Bar { .. }) => self.mulai_bermain(),
             // Selalu datang dengan animasi: di luar Hyprland tidak diketahui apakah ia tertutup.
-            Some(Rencana::Ganggu | Rencana::Lapor) => {
+            Some(Rencana::Ganggu | Rencana::Lapor(_)) => {
                 let nama = self.pilih(MUNCUL_DI_BAR);
                 self.masuk(nama, true);
             }
@@ -192,8 +189,8 @@ impl Pet {
                 );
             }
             Some(Rencana::Jendela(id)) => self.turun_ke_jendela(id),
-            Some(Rencana::Ganggu) => self.mulai_mengganggu(false),
-            Some(Rencana::Lapor) => self.mulai_mengganggu(true),
+            Some(Rencana::Ganggu) => self.mulai_mengganggu(None),
+            Some(Rencana::Lapor(l)) => self.mulai_mengganggu(Some(l)),
             None => self.tampil(),
         }
     }

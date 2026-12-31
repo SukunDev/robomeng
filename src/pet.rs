@@ -3,6 +3,7 @@
 
 mod bermain;
 mod ganggu;
+mod lapor;
 mod sembunyi;
 mod suasana;
 
@@ -15,8 +16,10 @@ use std::{
 use crate::{
     dunia::Dunia,
     sprite::{Frame, Karakter},
+    waktu::Waktu,
 };
 use bermain::{Pijakan, Rencana};
+pub use lapor::Laporan;
 pub use sembunyi::Coba;
 pub use suasana::Suasana;
 
@@ -348,14 +351,19 @@ pub struct Pet {
     ditanggapi: bool,
     /// Suasana yang sedang berlangsung.
     suasana: Vec<Suasana>,
-    /// Baterai lemah belum diberitahukan ke pengguna.
-    perlu_lapor: bool,
+    /// Kabar yang belum disampaikan ke pengguna.
+    laporan: Option<Laporan>,
+    /// Tempat pet muncul lagi setelah menghilang.
+    pindah: Option<f64>,
+    /// Jam terakhir pengguna diingatkan untuk tidur.
+    jam_diingatkan: Option<i8>,
+    waktu_setempat: Waktu,
     /// Suasana yang dinyalakan pengguna untuk dicoba.
     dipaksa: Vec<Suasana>,
     /// Pengguna meminta pet bersembunyi.
     sembunyi: bool,
-    /// Pet datang untuk melapor, bukan untuk mengganggu.
-    melapor: bool,
+    /// Kabar yang sedang disampaikan; kosong bila pet datang untuk mengganggu.
+    melapor: Option<Laporan>,
     dicas: Option<bool>,
     dinding_kanan: bool,
     /// Babak bermain yang tersisa.
@@ -415,10 +423,13 @@ impl Pet {
             kursor_x: None,
             ditanggapi: false,
             suasana: Vec::new(),
-            perlu_lapor: false,
+            laporan: None,
+            pindah: None,
+            jam_diingatkan: None,
+            waktu_setempat: Waktu::default(),
             dipaksa: Vec::new(),
             sembunyi: false,
-            melapor: false,
+            melapor: None,
             dicas: None,
             dinding_kanan: false,
             sisa_main: 0,
@@ -1058,11 +1069,15 @@ impl Pet {
             Keadaan::Tampil(_) => self.pulang(),
             Keadaan::Masuk("roket-masuk") => self.ganti(Keadaan::Roket, SELAMANYA),
             Keadaan::Masuk(_) if self.sembunyi => {
+                self.pindah = None;
                 self.turun = f64::from(self.karakter.tinggi) * 1.4;
                 self.ganti(Keadaan::Sembunyi, SELAMANYA);
             }
             Keadaan::Masuk(nama) => {
                 let nama = pasangan(nama);
+                if let Some(x) = self.pindah.take() {
+                    self.x = x.clamp(0.0, self.batas);
+                }
                 self.kenyal = Pegas::default();
                 self.ganti(Keadaan::Keluar(nama), self.lama_utuh(nama, 0));
             }
@@ -1118,7 +1133,8 @@ impl Pet {
     }
 
     fn pilih_kegiatan(&mut self) {
-        if self.coba_bermain() || self.coba_mengganggu() || self.coba_suasana() {
+        if self.coba_lapor() || self.coba_bermain() || self.coba_mengganggu() || self.coba_suasana()
+        {
             return;
         }
         if !self.jeda_intip.is_zero()
@@ -1723,9 +1739,9 @@ mod tests {
             ganggu::SAAT_DICUEKIN,
             suasana::SAAT_DICAS,
             suasana::SAAT_DICABUT,
-            suasana::LAPOR_BATERAI,
         ]
         .into_iter()
+        .chain(Laporan::SEMUA.map(Laporan::animasi))
         .chain(
             Suasana::SEMUA
                 .iter()

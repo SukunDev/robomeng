@@ -81,6 +81,7 @@ use crate::{
     musik, pc,
     pet::{Arah, Pet, Tembus},
     sprite::{Letak, SudutBulat, Tirai, lukis, tembuskan},
+    waktu::{self, Waktu},
 };
 
 /// Seberapa sering posisi kursor ditanyakan selagi pet bisa melirik.
@@ -282,6 +283,7 @@ pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dy
     pantau_pc(&event_loop.handle())?;
     pantau_musik(&event_loop.handle())?;
     pantau_aplikasi(&event_loop.handle())?;
+    pantau_waktu(&event_loop.handle())?;
     // Soketnya dihapus saat program selesai.
     let _penerima = terima_perintah(&event_loop.handle())?;
 
@@ -415,6 +417,15 @@ fn pantau_aplikasi(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn pantau_waktu(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    handle.insert_source(Timer::immediate(), |_, _, layar| {
+        layar.maju();
+        layar.pet.atur_waktu(Waktu::sekarang());
+        TimeoutAction::ToDuration(waktu::JEDA_PERIKSA)
+    })?;
+    Ok(())
+}
+
 /// Tanyakan dari utas lain apakah ada musik, karena pemutarnya bisa lambat menjawab.
 fn pantau_musik(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     let (kirim, terima) = channel::channel();
@@ -457,6 +468,7 @@ fn terima_perintah(handle: &LoopHandle<Layar>) -> Result<Option<Penerima>, Box<d
                 Perintah::Sembunyi | Perintah::Ganti => pet.sembunyikan(),
                 Perintah::Tampil => pet.munculkan(),
                 Perintah::Coba(apa) => pet.coba(apa),
+                Perintah::Kabar(l) => pet.kabari(l),
             }
         }
         Ok(PostAction::Continue)

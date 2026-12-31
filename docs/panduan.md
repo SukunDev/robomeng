@@ -76,16 +76,28 @@ Khusus Hyprland. Setelah sebuah aplikasi dipakai sekitar 15 detik, pet sesekali 
 
 Yang dibaca hanya nama aplikasi yang aktif. Daftarnya ada di `src/aplikasi.rs`.
 
+## Waktu
+
+- **Pukul 23.00 sampai 05.00**: pet berselimut dan mengantuk. Sekali tiap jam ia muncul di depan jendela, mengingatkan Anda untuk tidur.
+- **31 Desember mulai pukul 18.00, dan 1 Januari**: pet memakai topi pesta. Tepat tengah malam ia muncul dengan kembang api.
+
 ## Perintah
 
 Pet yang sedang berjalan bisa diperintah dari terminal atau tombol pintas:
 
 ```sh
 robomeng --kirim ganti          # sembunyi, atau muncul lagi
-robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas, musik, koding, gambar, game, baca
+robomeng --kirim sukses         # atau gagal: pet muncul di depan dan mengabarkannya
+robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas, musik, koding, gambar, game, baca, malam, pesta
 ```
 
 Selain `ganggu` dan `main`, reaksi menyala sampai dikirim sekali lagi. Pasang `robomeng --kirim ganti` di tombol pintas compositor untuk menyembunyikan pet dengan cepat.
+
+Contoh kabar build di terminal:
+
+```sh
+cargo build && robomeng --kirim sukses || robomeng --kirim gagal
+```
 
 ## Karakter
 
