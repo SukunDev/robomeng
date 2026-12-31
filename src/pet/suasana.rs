@@ -55,9 +55,12 @@ impl Pet {
     pub fn perbarui_kondisi(&mut self, k: Kondisi) {
         let dicas_lalu = std::mem::replace(&mut self.dicas, k.dicas);
         let tadi_lemah = self.suasana.contains(&Suasana::BateraiLemah);
-        self.atur_suasana(Suasana::Panas, k.cpu_sibuk);
-        self.atur_suasana(Suasana::Kenyang, k.ram_penuh);
-        self.atur_suasana(Suasana::BateraiLemah, k.baterai_lemah);
+        let dipaksa = self.dipaksa.clone();
+        let paksa = |s| dipaksa.contains(&s);
+        self.atur_suasana(Suasana::Panas, k.cpu_sibuk || paksa(Suasana::Panas));
+        self.atur_suasana(Suasana::Kenyang, k.ram_penuh || paksa(Suasana::Kenyang));
+        let lemah = k.baterai_lemah || paksa(Suasana::BateraiLemah);
+        self.atur_suasana(Suasana::BateraiLemah, lemah);
         match (dicas_lalu, k.dicas) {
             // Bila tadinya lemah, akhir suasananya sudah menampilkan ini.
             (Some(false), Some(true)) if !tadi_lemah => self.bereaksi_santai(SAAT_DICAS),

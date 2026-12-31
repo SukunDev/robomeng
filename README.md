@@ -36,6 +36,7 @@ cargo run --release
 | `--intip <detik>` | 180; `0` untuk mati |
 | `--main <detik>` | 300; `0` untuk mati |
 | `--ganggu <detik>` | 600; `0` untuk mati |
+| `--kirim <perintah>` | `sembunyi`, `tampil`, `ganti`, atau `"coba <reaksi>"` |
 | `--tidur <detik>` | 180; `0` untuk mati |
 
 ## Status

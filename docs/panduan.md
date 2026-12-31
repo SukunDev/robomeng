@@ -59,6 +59,17 @@ Ia tidak menggerakkan kursor, tidak mengambil fokus, dan klik tetap diteruskan k
 
 Angkanya dibaca tiap 2 detik dari `/proc` dan `/sys`, jadi ini juga jalan di luar Hyprland.
 
+## Perintah
+
+Pet yang sedang berjalan bisa diperintah dari terminal atau tombol pintas:
+
+```sh
+robomeng --kirim ganti          # sembunyi, atau muncul lagi
+robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas
+```
+
+`panas`, `kenyang`, dan `lemas` menyala sampai dikirim sekali lagi. Pasang `robomeng --kirim ganti` di tombol pintas compositor untuk menyembunyikan pet dengan cepat.
+
 ## Karakter
 
 Satu karakter = satu folder berisi `sprite.png` dan `sprite.json` hasil ekspor spritesheet Aseprite, dengan tag animasi. Tag `idle` wajib ada. Tag `walk` digambar menghadap kanan; tanpa itu pet hanya diam. Tag `intip` diputar sekali di depan jendela, dan harus diawali serta diakhiri gambar yang nyaris kosong. Nama ekspresi ada di `src/pet.rs`; yang tidak tersedia diganti `idle`. Jalankan karakter lain dengan `--karakter <folder>`.

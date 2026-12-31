@@ -325,7 +325,7 @@ impl Pet {
         self.ganti(Keadaan::Bertengger(nama), self.lama_utuh(nama, 2_200));
     }
 
-    fn lepas_pijakan(&mut self, vx: f64) {
+    pub(super) fn lepas_pijakan(&mut self, vx: f64) {
         self.pijakan = None;
         let nama = self.pilih(SAAT_JATUH);
         self.lompat(nama, vx, 0.0);

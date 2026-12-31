@@ -3,6 +3,7 @@
 
 mod bermain;
 mod ganggu;
+mod sembunyi;
 mod suasana;
 
 use std::{
@@ -16,6 +17,7 @@ use crate::{
     sprite::{Frame, Karakter},
 };
 use bermain::{Pijakan, Rencana};
+pub use sembunyi::Coba;
 pub use suasana::Suasana;
 
 /// Laju jalan, dalam piksel sprite per detik. Animasi `walk` memundurkan telapak kaki 1 piksel tiap
@@ -33,6 +35,8 @@ const AYUNAN_GANTUNG: f64 = 1.8;
 /// Potongan waktu terpanjang untuk menghitung gerak dan pegas.
 const POTONGAN: Duration = Duration::from_millis(8);
 const LAMA_DIAM_MS: RangeInclusive<u64> = 3_000..=9_000;
+/// Selama ada suasana, misalnya kepanasan, pet tidak lama-lama diam biasa.
+const LAMA_DIAM_SUASANA_MS: RangeInclusive<u64> = 500..=1_800;
 const LAMA_EKSPRESI_MS: RangeInclusive<u64> = 1_800..=3_400;
 /// Seberapa lama satu gaya tidur sebelum berganti.
 const LAMA_TIDUR: Duration = Duration::from_secs(20);
@@ -168,6 +172,8 @@ enum Keadaan {
     Mengganggu(&'static str),
     /// Berhenti mengganggu: puas karena ditanggapi, atau kesal karena dicuekin.
     SelesaiGanggu(&'static str),
+    /// Tidak terlihat sampai dipanggil lagi.
+    Sembunyi,
     Tidur(&'static str),
     Diseret(&'static str),
     Jatuh(&'static str),
@@ -344,6 +350,10 @@ pub struct Pet {
     suasana: Vec<Suasana>,
     /// Baterai lemah belum diberitahukan ke pengguna.
     perlu_lapor: bool,
+    /// Suasana yang dinyalakan pengguna untuk dicoba.
+    dipaksa: Vec<Suasana>,
+    /// Pengguna meminta pet bersembunyi.
+    sembunyi: bool,
     /// Pet datang untuk melapor, bukan untuk mengganggu.
     melapor: bool,
     dicas: Option<bool>,
@@ -406,6 +416,8 @@ impl Pet {
             ditanggapi: false,
             suasana: Vec::new(),
             perlu_lapor: false,
+            dipaksa: Vec::new(),
+            sembunyi: false,
             melapor: false,
             dicas: None,
             dinding_kanan: false,
@@ -459,6 +471,7 @@ impl Pet {
             | Tidur(_)
             | Merunduk(_)
             | MunculLagi
+            | Sembunyi
             | DariLangit => false,
         }
     }
@@ -845,7 +858,7 @@ impl Pet {
             Roket => (self.lama * 0.5).min(0.18),
             DariLangit => 0.16,
             Payung => ayun(0.03, 0.9, t),
-            Merunduk(_) | MunculLagi | Muncul(_) | Masuk(_) | Keluar(_) => 0.0,
+            Sembunyi | Merunduk(_) | MunculLagi | Muncul(_) | Masuk(_) | Keluar(_) => 0.0,
         };
         Bentuk {
             regang: ((1.0 + dasar) * (1.0 + self.kenyal.nilai)).clamp(0.6, 1.3),
@@ -893,7 +906,7 @@ impl Pet {
         use Keadaan::*;
         !matches!(
             self.keadaan,
-            Diam | Ekspresi(_) | Tidur(_) | Mendarat(_) | Tampil(_)
+            Diam | Ekspresi(_) | Tidur(_) | Mendarat(_) | Tampil(_) | Sembunyi
         ) || matches!(self.keadaan, Ekspresi(n) if suasana::gerak(n, 0.0).is_some())
             || self.tembus.is_some()
             || self.kenyal.bergerak(0.0)
@@ -1040,6 +1053,10 @@ impl Pet {
             Keadaan::Muncul(_) => self.tampil(),
             Keadaan::Tampil(_) => self.pulang(),
             Keadaan::Masuk("roket-masuk") => self.ganti(Keadaan::Roket, SELAMANYA),
+            Keadaan::Masuk(_) if self.sembunyi => {
+                self.turun = f64::from(self.karakter.tinggi) * 1.4;
+                self.ganti(Keadaan::Sembunyi, SELAMANYA);
+            }
             Keadaan::Masuk(nama) => {
                 let nama = pasangan(nama);
                 self.kenyal = Pegas::default();
@@ -1076,6 +1093,7 @@ impl Pet {
             | Keadaan::DariLangit
             | Keadaan::Memanjat { .. }
             | Keadaan::Merosot
+            | Keadaan::Sembunyi
             | Keadaan::Payung => self.sisa = SELAMANYA,
         }
     }
@@ -1130,12 +1148,20 @@ impl Pet {
 
     fn diam(&mut self) {
         self.rencana = None;
+        if self.sembunyi {
+            self.menghilang();
+            return;
+        }
         if self.pengguna_pergi {
             let nama = self.pilih(SAAT_TIDUR);
             self.ganti(Keadaan::Tidur(nama), LAMA_TIDUR);
             return;
         }
-        let lama = self.acak.lama(LAMA_DIAM_MS);
+        let lama = self.acak.lama(if self.suasana.is_empty() {
+            LAMA_DIAM_MS
+        } else {
+            LAMA_DIAM_SUASANA_MS
+        });
         self.ganti(Keadaan::Diam, lama);
     }
 
@@ -1179,7 +1205,7 @@ impl Pet {
             Keadaan::Merosot => "bar-merosot",
             Keadaan::TurunKeTepi if self.bergantung() => "gantung-lihat-bawah",
             Keadaan::TurunKeTepi => "payung",
-            Keadaan::Merunduk(_) | Keadaan::MunculLagi => "idle",
+            Keadaan::Merunduk(_) | Keadaan::MunculLagi | Keadaan::Sembunyi => "idle",
         })
     }
 }

@@ -1,5 +1,6 @@
 mod dunia;
 mod hyprland;
+mod kendali;
 mod layar;
 mod pc;
 mod pet;
@@ -35,6 +36,9 @@ Pemakaian: robomeng [opsi]
   --main <detik>       rata-rata jarak antar permainan dengan bar dan jendela (bawaan: 300, 0 = mati)
   --ganggu <detik>     rata-rata jarak antar gangguan saat Anda bekerja (bawaan: 600, 0 = mati)
   --tidur <detik>      pet tidur bila PC tidak disentuh selama ini (bawaan: 180, 0 = mati)
+  --kirim <perintah>   kirim perintah ke pet yang sedang berjalan, lalu selesai:
+                       sembunyi, tampil, ganti (sembunyi atau tampil),
+                       atau \"coba <reaksi>\": ganggu, main, panas, kenyang, lemas
   --bantuan            tampilkan bantuan ini
 
 Hentikan dengan Ctrl+C.";
@@ -74,6 +78,10 @@ fn mulai() -> Result<(), Box<dyn Error>> {
             Some("--main") => jeda_main = detik("--main", argumen.next())?,
             Some("--ganggu") => jeda_ganggu = detik("--ganggu", argumen.next())?,
             Some("--tidur") => jeda_tidur = detik("--tidur", argumen.next())?,
+            Some("--kirim") => {
+                let perintah = argumen.next().ok_or("--kirim butuh perintah")?;
+                return Ok(kendali::kirim(&perintah.to_string_lossy())?);
+            }
             Some("--bantuan" | "--help" | "-h") => {
                 println!("{BANTUAN}");
                 return Ok(());

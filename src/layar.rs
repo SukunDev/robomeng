@@ -74,7 +74,9 @@ use smithay_client_toolkit::{
 
 use crate::{
     dunia::{Dunia, Jendela},
-    hyprland, pc,
+    hyprland,
+    kendali::{self, Penerima, Perintah},
+    pc,
     pet::{Arah, Pet, Tembus},
     sprite::{Letak, SudutBulat, Tirai, lukis, tembuskan},
 };
@@ -276,6 +278,8 @@ pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dy
     pantau_kursor(&event_loop.handle())?;
     pantau_jendela(&event_loop.handle())?;
     pantau_pc(&event_loop.handle())?;
+    // Soketnya dihapus saat program selesai.
+    let _penerima = terima_perintah(&event_loop.handle())?;
 
     while !layar.selesai {
         event_loop.dispatch(layar.tunggu(), &mut layar)?;
@@ -389,6 +393,29 @@ fn pantau_pc(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
         TimeoutAction::ToDuration(pc::JEDA_PERIKSA)
     })?;
     Ok(())
+}
+
+/// Jalankan perintah yang dikirim lewat `--kirim`.
+fn terima_perintah(handle: &LoopHandle<Layar>) -> Result<Option<Penerima>, Box<dyn Error>> {
+    let Some(penerima) = Penerima::buka() else {
+        eprintln!("robomeng: pet ini tidak menerima perintah; mungkin sudah ada pet lain");
+        return Ok(None);
+    };
+    let sumber = Generic::new(penerima.soket.try_clone()?, Interest::READ, Mode::Level);
+    handle.insert_source(sumber, |_, soket, layar| {
+        if let Ok(Some(perintah)) = kendali::terima(soket) {
+            layar.maju();
+            let pet = &mut layar.pet;
+            match perintah {
+                Perintah::Ganti if pet.tersembunyi() => pet.munculkan(),
+                Perintah::Sembunyi | Perintah::Ganti => pet.sembunyikan(),
+                Perintah::Tampil => pet.munculkan(),
+                Perintah::Coba(apa) => pet.coba(apa),
+            }
+        }
+        Ok(PostAction::Continue)
+    })?;
+    Ok(Some(penerima))
 }
 
 /// Ukuran kanvas pet di layar, termasuk pinggirnya.
