@@ -24,6 +24,13 @@ for _, t in ipairs(s.tags) do
     end
   end
 end
+-- Hanya di sini kepalanya bisa tertutup benda di depannya.
+local bisa_tertutup = {}
+for _, t in ipairs(s.tags) do
+  if t.name:find("^asap%-") or t.name:find("^pintu%-") then
+    for n = t.fromFrame.frameNumber, t.toFrame.frameNumber do bisa_tertutup[n] = true end
+  end
+end
 local UTUH = 24
 local hasil = {}
 for n = 1, #s.frames do
@@ -76,7 +83,7 @@ for n = 1, #s.frames do
           end
         end
       end
-      if tampak >= semua * 0.7 then
+      if not bisa_tertutup[n] or tampak >= semua * 0.7 then
         isi = string.format("[%d,%d,%d]", tengah, puncak, math.min(lebar, UTUH))
       end
     end

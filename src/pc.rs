@@ -75,7 +75,7 @@ pub struct Pemantau {
     hitung_ram: u32,
     hitung_putus: u32,
     baterai: Option<PathBuf>,
-    lampu: Option<PathBuf>,
+    lampu: Vec<PathBuf>,
     /// Kecerahan layar saat terakhir ditanggapi, dan saat terakhir dibaca.
     terang: Option<(f64, f64)>,
 }
@@ -102,12 +102,13 @@ impl Pemantau {
 
     /// `Some(true)` bila pengguna baru saja menerangkan layar, `Some(false)` bila meredupkannya.
     pub fn kecerahan_berubah(&mut self) -> Option<bool> {
-        let lampu = self.lampu.as_ref()?;
-        let angka = |f: &str| -> Option<f64> {
-            fs::read_to_string(lampu.join(f)).ok()?.trim().parse().ok()
+        let angka = |l: &PathBuf, f: &str| -> Option<f64> {
+            fs::read_to_string(l.join(f)).ok()?.trim().parse().ok()
         };
-        let terang = angka("brightness")? / angka("max_brightness")?.max(1.0);
-        self.olah_terang(terang)
+        let terang = |l| Some(angka(l, "brightness")? / angka(l, "max_brightness")?.max(1.0));
+        // Laptop dengan dua GPU punya dua, dan hanya satu yang berubah.
+        let jumlah = self.lampu.iter().filter_map(terang).sum();
+        self.olah_terang(jumlah)
     }
 
     fn olah_terang(&mut self, kini: f64) -> Option<bool> {
@@ -162,12 +163,15 @@ impl Pemantau {
     }
 }
 
-fn cari_lampu() -> Option<PathBuf> {
-    let lampu = fs::read_dir("/sys/class/backlight")
-        .ok()?
-        .flatten()
-        .next()?;
-    Some(lampu.path())
+fn cari_lampu() -> Vec<PathBuf> {
+    let lampu = fs::read_dir("/sys/class/backlight").into_iter().flatten();
+    lampu.flatten().map(|e| e.path()).collect()
+}
+
+/// Lama sejak PC dinyalakan, termasuk selama ditidurkan. Tidak terpengaruh perubahan jam.
+pub fn lama_menyala() -> Option<Duration> {
+    let isi = fs::read_to_string("/proc/uptime").ok()?;
+    Duration::try_from_secs_f64(isi.split_whitespace().next()?.parse().ok()?).ok()
 }
 
 fn cari_baterai() -> Option<PathBuf> {

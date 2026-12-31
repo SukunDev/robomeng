@@ -205,8 +205,8 @@ struct Layar {
     pengingat: Vec<SystemTime>,
     pergi_sejak: Option<SystemTime>,
     jeda_tidur: Duration,
-    /// Jam dinding saat terakhir diperiksa, untuk mengetahui bahwa laptop baru bangun.
-    jam_terakhir: SystemTime,
+    /// Lama PC menyala saat terakhir diperiksa, untuk mengetahui bahwa laptop baru bangun.
+    menyala: Option<Duration>,
     skala: u32,
     /// Ukuran permukaan utama; nol sampai compositor memberitahukannya.
     ukuran: (u32, u32),
@@ -286,7 +286,7 @@ pub fn jalankan(pet: Pet, skala: u32, opsi: &Opsi) -> Result<(), Box<dyn Error>>
         pengingat: Vec::new(),
         pergi_sejak: None,
         jeda_tidur: opsi.tidur,
-        jam_terakhir: SystemTime::now(),
+        menyala: pc::lama_menyala(),
         skala,
         ukuran: (0, 0),
         tampilan: None,
@@ -465,8 +465,12 @@ fn pantau_pengingat(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     handle.insert_source(Timer::from_duration(JEDA_PENGINGAT), |_, _, layar| {
         let sekarang = SystemTime::now();
         // Laptop yang ditidurkan sebelum sempat dianggap ditinggal.
-        let lalu = std::mem::replace(&mut layar.jam_terakhir, sekarang);
-        let lompat = sekarang.duration_since(lalu).unwrap_or_default();
+        let menyala = pc::lama_menyala();
+        let lalu = std::mem::replace(&mut layar.menyala, menyala);
+        let lompat = match (menyala, lalu) {
+            (Some(kini), Some(lalu)) => kini.saturating_sub(lalu),
+            _ => Duration::ZERO,
+        };
         if lompat > JEDA_PENGINGAT * 60 && layar.pergi_sejak.is_none() {
             layar.maju();
             layar.pet.pengguna_kembali(lompat);
