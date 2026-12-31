@@ -1034,7 +1034,11 @@ impl Pet {
         match self.keadaan {
             Keadaan::Diam => self.pilih_kegiatan(),
             Keadaan::Ekspresi(_) if self.klik_berlanjut() => self.bereaksi_pada_klik(),
-            Keadaan::Ekspresi(_) => self.diam(),
+            Keadaan::Ekspresi(nama) => {
+                if !self.lanjut_joget(nama) {
+                    self.diam();
+                }
+            }
             Keadaan::Merunduk("payung") => {
                 self.turun = 0.0;
                 self.naik = self.di_luar_layar();

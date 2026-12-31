@@ -16,6 +16,7 @@ use std::{
     io::{ErrorKind, Read},
     os::unix::net::UnixStream,
     path::PathBuf,
+    thread,
     time::{Duration, Instant},
 };
 
@@ -26,7 +27,7 @@ use smithay_client_toolkit::{
     output::{OutputHandler, OutputState},
     reexports::{
         calloop::{
-            EventLoop, Interest, LoopHandle, Mode, PostAction,
+            EventLoop, Interest, LoopHandle, Mode, PostAction, channel,
             generic::Generic,
             timer::{TimeoutAction, Timer},
         },
@@ -76,7 +77,7 @@ use crate::{
     dunia::{Dunia, Jendela},
     hyprland,
     kendali::{self, Penerima, Perintah},
-    pc,
+    musik, pc,
     pet::{Arah, Pet, Tembus},
     sprite::{Letak, SudutBulat, Tirai, lukis, tembuskan},
 };
@@ -278,6 +279,7 @@ pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dy
     pantau_kursor(&event_loop.handle())?;
     pantau_jendela(&event_loop.handle())?;
     pantau_pc(&event_loop.handle())?;
+    pantau_musik(&event_loop.handle())?;
     // Soketnya dihapus saat program selesai.
     let _penerima = terima_perintah(&event_loop.handle())?;
 
@@ -392,6 +394,32 @@ fn pantau_pc(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
         layar.pet.perbarui_kondisi(kondisi);
         TimeoutAction::ToDuration(pc::JEDA_PERIKSA)
     })?;
+    Ok(())
+}
+
+/// Tanyakan dari utas lain apakah ada musik, karena pemutarnya bisa lambat menjawab.
+fn pantau_musik(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    let (kirim, terima) = channel::channel();
+    handle.insert_source(terima, |kabar, _, layar| {
+        if let channel::Event::Msg(main) = kabar {
+            layar.maju();
+            layar.pet.atur_musik(main);
+        }
+    })?;
+    thread::Builder::new()
+        .name("musik".into())
+        .stack_size(128 * 1024)
+        .spawn(move || {
+            let (mut pemantau, mut lalu) = (musik::Pemantau::default(), false);
+            loop {
+                let main = pemantau.periksa();
+                if main != lalu && kirim.send(main).is_err() {
+                    return;
+                }
+                lalu = main;
+                thread::sleep(musik::JEDA_PERIKSA);
+            }
+        })?;
     Ok(())
 }
 

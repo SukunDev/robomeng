@@ -23,6 +23,7 @@ impl Coba {
             "main" => Self::Main,
             "panas" => Self::Suasana(Suasana::Panas),
             "kenyang" => Self::Suasana(Suasana::Kenyang),
+            "musik" => Self::Suasana(Suasana::Musik),
             "lemas" => Self::Suasana(Suasana::BateraiLemah),
             _ => return None,
         })

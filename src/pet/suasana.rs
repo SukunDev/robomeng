@@ -6,12 +6,12 @@ use std::f64::consts::TAU;
 use super::{Keadaan, Pet, bermain::Rencana};
 use crate::pc::Kondisi;
 
-/// Diurutkan dari yang paling penting.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Suasana {
     BateraiLemah,
     Panas,
     Kenyang,
+    Musik,
 }
 
 pub(super) const SAAT_DICAS: &[&str] = &["cas-colok", "cas-isi", "cas-otot"];
@@ -19,17 +19,29 @@ pub(super) const SAAT_DICABUT: &[&str] = &["kaget", "tutup-cari", "bangun-bingun
 /// Diputar di depan jendela, karena pengguna perlu tahu.
 pub(super) const LAPOR_BATERAI: &[&str] = &["lemas-lapor", "lemas-baterai", "lemas-oleng"];
 
+const JOGET: &[&str] = &[
+    "joget-goyang",
+    "joget-tangan",
+    "joget-angguk",
+    "joget-gitar",
+];
+/// Dua ketukan joget, dalam detik; sama dengan dua gambar `joget-*`.
+const DUA_KETUKAN: f64 = 0.48;
+
 /// Dari 100 kali memilih kegiatan, sebanyak ini mengikuti suasana.
 const PELUANG: u64 = 70;
 
 impl Suasana {
-    pub(super) const SEMUA: [Self; 3] = [Self::BateraiLemah, Self::Panas, Self::Kenyang];
+    #[cfg(test)]
+    pub(super) const SEMUA: [Self; 4] =
+        [Self::BateraiLemah, Self::Panas, Self::Kenyang, Self::Musik];
 
     pub(super) fn mulai(self) -> &'static [&'static str] {
         match self {
             Self::BateraiLemah => &["lemas-oleng", "sedih", "lemas-baterai"],
             Self::Panas => &["panas-sadar", "panas-ngebul", "panas"],
             Self::Kenyang => &["kenyang-sendawa", "kenyang-buncit", "kenyang-cegukan"],
+            Self::Musik => &["musik-pasang", "musik-dengar", "musik-jentik"],
         }
     }
 
@@ -38,6 +50,7 @@ impl Suasana {
             Self::BateraiLemah => &["lemas-duduk", "lemas-baterai", "lemas-oleng"],
             Self::Panas => &["panas-kipas", "panas-lap", "panas-megap", "panas-ngebul"],
             Self::Kenyang => &["kenyang-elus", "kenyang-cegukan", "kenyang-buncit"],
+            Self::Musik => JOGET,
         }
     }
 
@@ -46,6 +59,7 @@ impl Suasana {
             Self::BateraiLemah => SAAT_DICAS,
             Self::Panas => &["panas-lega", "panas-minum", "bangun-regang"],
             Self::Kenyang => &["kenyang-kempis", "tertawa", "bangun-regang"],
+            Self::Musik => &["musik-lepas", "musik-bungkuk", "musik-lagi"],
         }
     }
 }
@@ -95,6 +109,22 @@ impl Pet {
         }
     }
 
+    pub fn atur_musik(&mut self, main: bool) {
+        let paksa = self.dipaksa.contains(&Suasana::Musik);
+        self.atur_suasana(Suasana::Musik, main || paksa);
+    }
+
+    /// Selama musik masih main, joget disambung tanpa berhenti dulu, kecuali sesekali.
+    pub(super) fn lanjut_joget(&mut self, nama: &str) -> bool {
+        let menari = JOGET.contains(&nama) || Suasana::Musik.mulai().contains(&nama);
+        let hanya_musik = self.suasana == [Suasana::Musik];
+        if !menari || !hanya_musik || self.pengguna_pergi || self.acak.antara(0, 99) >= 80 {
+            return false;
+        }
+        self.bereaksi(JOGET, 3_500);
+        true
+    }
+
     /// Lakukan sesuatu sesuai suasana, bila ada.
     pub(super) fn coba_suasana(&mut self) -> bool {
         if self.perlu_lapor && !self.dunia.layar_penuh && !self.pengguna_pergi {
@@ -103,10 +133,15 @@ impl Pet {
             self.berangkat(Rencana::Lapor, tujuan);
             return true;
         }
-        let utama = Suasana::SEMUA.iter().find(|s| self.suasana.contains(s));
-        let Some(s) = utama.filter(|_| self.acak.antara(0, 99) < PELUANG) else {
-            return false;
+        // Baterai lemah didahulukan; selebihnya bergantian.
+        let s = match self.suasana.as_slice() {
+            [] => return false,
+            aktif if aktif.contains(&Suasana::BateraiLemah) => Suasana::BateraiLemah,
+            aktif => aktif[self.acak.antara(0, aktif.len() as u64 - 1) as usize],
         };
+        if self.acak.antara(0, 99) >= PELUANG {
+            return false;
+        }
         let ms = self.acak.antara(2_000, 4_000);
         self.bereaksi(s.selama(), ms);
         true
@@ -122,6 +157,10 @@ pub(super) fn gerak(nama: &str, t: f64) -> Option<(f64, f64)> {
         "panas-ngebul" => (0.03 * ayun(0.26), 0.0),
         "lemas-oleng" => (-0.04, 3.0 * ayun(1.16)),
         "cas-otot" => (0.05 * ayun(0.44), 0.0),
+        "joget-goyang" => (0.05 * ayun(DUA_KETUKAN), 3.0 * ayun(DUA_KETUKAN * 2.0)),
+        "joget-tangan" => (0.06 * ayun(DUA_KETUKAN), 0.0),
+        "joget-angguk" => (0.04 * ayun(DUA_KETUKAN), 0.0),
+        "joget-gitar" => (0.04 * ayun(DUA_KETUKAN), 2.0 * ayun(DUA_KETUKAN * 2.0)),
         "kenyang-buncit" => (0.03 * ayun(0.96), 0.0),
         _ => return None,
     })

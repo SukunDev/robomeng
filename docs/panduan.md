@@ -59,16 +59,20 @@ Ia tidak menggerakkan kursor, tidak mengambil fokus, dan klik tetap diteruskan k
 
 Angkanya dibaca tiap 2 detik dari `/proc` dan `/sys`, jadi ini juga jalan di luar Hyprland.
 
+## Musik
+
+Selama ada pemutar yang memutar musik atau video, pet memakai headphone lalu berjoget. Ia berhenti saat musiknya dijeda. Yang dibaca lewat D-Bus (MPRIS) hanya status putarnya; judul lagu tidak dibaca. Pemutar seperti Spotify, mpv dengan plugin MPRIS, dan browser biasanya mendukung ini.
+
 ## Perintah
 
 Pet yang sedang berjalan bisa diperintah dari terminal atau tombol pintas:
 
 ```sh
 robomeng --kirim ganti          # sembunyi, atau muncul lagi
-robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas
+robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas, musik
 ```
 
-`panas`, `kenyang`, dan `lemas` menyala sampai dikirim sekali lagi. Pasang `robomeng --kirim ganti` di tombol pintas compositor untuk menyembunyikan pet dengan cepat.
+`panas`, `kenyang`, `lemas`, dan `musik` menyala sampai dikirim sekali lagi. Pasang `robomeng --kirim ganti` di tombol pintas compositor untuk menyembunyikan pet dengan cepat.
 
 ## Karakter
 

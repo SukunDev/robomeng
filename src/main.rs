@@ -2,6 +2,7 @@ mod dunia;
 mod hyprland;
 mod kendali;
 mod layar;
+mod musik;
 mod pc;
 mod pet;
 mod sprite;
@@ -38,7 +39,7 @@ Pemakaian: robomeng [opsi]
   --tidur <detik>      pet tidur bila PC tidak disentuh selama ini (bawaan: 180, 0 = mati)
   --kirim <perintah>   kirim perintah ke pet yang sedang berjalan, lalu selesai:
                        sembunyi, tampil, ganti (sembunyi atau tampil),
-                       atau \"coba <reaksi>\": ganggu, main, panas, kenyang, lemas
+                       atau \"coba <reaksi>\": ganggu, main, panas, kenyang, lemas, musik
   --bantuan            tampilkan bantuan ini
 
 Hentikan dengan Ctrl+C.";
