@@ -404,7 +404,7 @@ fn pantau_jendela(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
         })?;
     }
     handle.insert_source(Timer::from_duration(JEDA_DUNIA), move |_, _, layar| {
-        if (layar.dunia_usang || layar.pet.bertumpu())
+        if (layar.dunia_usang || layar.pet.bertumpu() || layar.pet.bisa_mendarat())
             && let Some(dunia) = layar.lihat_dunia(&socket)
         {
             layar.dunia_usang = false;

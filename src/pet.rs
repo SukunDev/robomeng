@@ -152,15 +152,13 @@ const SERETAN_DIAM: Duration = Duration::from_millis(50);
 const JEDA_KOCOK: Duration = Duration::from_millis(700);
 
 /// Klik yang berjarak kurang dari ini dihitung beruntun.
-const JEDA_KLIK: Duration = Duration::from_millis(2_500);
+const JEDA_KLIK: Duration = Duration::from_millis(1_200);
 /// Klik beruntun sebanyak ini dianggap spam.
 const KLIK_SPAM: u32 = 4;
 /// Spam berikutnya dalam waktu ini membuat pet pusing, bukan kesal.
 const INGAT_SPAM: Duration = Duration::from_secs(60);
 /// Reaksi klik tampil paling sedikit selama ini sebelum naik ke tingkat berikutnya.
 const REAKSI_KLIK_MIN_MS: u64 = 900;
-/// Klik sebaru ini saat reaksi berakhir berarti pengguna masih mengeklik.
-const MASIH_DIKLIK: Duration = Duration::from_millis(800);
 /// Panjang usapan, dalam piksel sprite, sampai pet merasa disayang.
 const USAPAN_CINTA: f64 = 90.0;
 
@@ -644,6 +642,9 @@ impl Pet {
     }
 
     pub fn diklik(&mut self) {
+        if self.pijakan.is_some_and(|p| p.ditaruh) {
+            self.kenyal.laju = (self.kenyal.laju - 1.8).max(-3.0);
+        }
         if !self.bisa_bereaksi() {
             return;
         }
@@ -705,11 +706,9 @@ impl Pet {
             self.bereaksi_pada_klik();
             return true;
         }
-        let masih = self.sisa_klik + MASIH_DIKLIK > JEDA_KLIK;
-        if masih {
-            self.sisa = self.lama_utuh(nama, 0);
-        }
-        masih
+        // `klik` kembali ke nol begitu pengguna berhenti, jadi di sini ia pasti masih mengeklik.
+        self.sisa = self.lama_utuh(nama, 0);
+        true
     }
 
     fn akhiri_klik(&mut self) {
@@ -1563,6 +1562,7 @@ mod tests {
             for _ in 0..jeda / 5 {
                 // `ekspresi` juga memastikan pet tidak sempat diam di antaranya.
                 let nama = ekspresi(p);
+                p.jendela_dibuka();
                 if tampil.last() != Some(&nama) {
                     tampil.push(nama);
                 }
@@ -1574,7 +1574,7 @@ mod tests {
 
     #[test]
     fn spam_pertama_marah_terus_dan_spam_kedua_pusing_terus() {
-        for jeda in [40, 90, 150, 250, 400, 700] {
+        for jeda in [40, 90, 150, 250, 400, 700, 900, 1_150] {
             let mut p = pet(0);
             for (ke, terus) in [SAAT_KESAL, SAAT_PUSING, SAAT_PUSING].iter().enumerate() {
                 let tampil = spam(&mut p, jeda, 20);
@@ -1597,7 +1597,8 @@ mod tests {
         let mut p = pet(0);
         let marah = spam(&mut p, 100, 8)[1];
         for _ in 0..5 {
-            p.maju(Duration::from_millis(2_300));
+            // `spam` sudah menunggu 100 ms setelah klik terakhirnya.
+            p.maju(Duration::from_millis(1_050));
             p.diklik();
             assert_eq!(ekspresi(&p), marah);
         }
@@ -1605,12 +1606,13 @@ mod tests {
 
     #[test]
     fn klik_yang_jarang_tidak_membuat_kesal() {
-        let mut p = pet(0);
-        for _ in 0..10 {
-            p.diklik();
-            assert!(SAAT_DIKLIK.contains(&ekspresi(&p)));
-            p.maju(Duration::from_secs(3));
-            p.diam();
+        for jeda in [1_300, 2_000, 3_000] {
+            let mut p = pet(0);
+            for _ in 0..12 {
+                p.diklik();
+                assert!(p.tingkat_klik <= Some(TingkatKlik::Senang));
+                p.maju(Duration::from_millis(jeda));
+            }
         }
     }
 

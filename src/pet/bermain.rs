@@ -98,6 +98,11 @@ impl Pet {
         self.pijakan.is_some()
     }
 
+    /// Pet mungkin segera bertumpu di jendela, jadi letak jendelanya harus yang terbaru.
+    pub fn bisa_mendarat(&self) -> bool {
+        matches!(self.keadaan, Keadaan::Diseret(_) | Keadaan::Jatuh(_))
+    }
+
     pub fn jendela_dibuka(&mut self) {
         self.bereaksi_pada_jendela(SAAT_DIBUKA);
     }
@@ -111,7 +116,8 @@ impl Pet {
             self.keadaan,
             Keadaan::Diam | Keadaan::Ekspresi(_) | Keadaan::Jalan { .. }
         );
-        if santai && self.makan.is_none() && !self.tertutup_di_sini() {
+        let sibuk = self.makan.is_some() || self.tingkat_klik.is_some() || self.digulir_terus;
+        if santai && !sibuk && !self.tertutup_di_sini() {
             self.bereaksi(pilihan, 0);
         }
     }
@@ -463,7 +469,10 @@ impl Pet {
                     self.bertengger();
                 }
             }
-            Keadaan::DiTepi(nama) if MENDARAT_DI_TEPI[..2].contains(&nama) => self.bertengger(),
+            // Yang ditaruh pengguna tidak lekas jatuh.
+            Keadaan::DiTepi(_) if self.sisa_main > 0 && self.pijakan.is_some_and(|p| p.ditaruh) => {
+                self.bertengger();
+            }
             // Dari ujung: duduk lagi, atau terpeleset ke arah jalannya.
             Keadaan::DiTepi(_) if self.acak.antara(0, 99) < 50 => self.bertengger(),
             Keadaan::DiTepi(_) => {
@@ -642,6 +651,13 @@ mod tests {
             p.dilepas();
             p
         };
+        for _ in 0..40 {
+            let mut p = taruh(200.0);
+            p.acak.0 ^= p.waktu.as_nanos() as u64 * 31;
+            sampai(&mut p, Pet::bertumpu);
+            p.maju(Duration::from_secs(5));
+            assert!(p.bertumpu(), "terlalu cepat jatuh");
+        }
         let mut p = taruh(200.0);
         while matches!(p.keadaan, Keadaan::Jatuh(_)) {
             p.maju(POTONGAN);

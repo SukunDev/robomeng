@@ -152,8 +152,14 @@ fn tersambung() -> Option<bool> {
     let fisik = perangkat
         .map(|e| e.path())
         .filter(|p| p.join("device").exists());
+    let isi = |p: &PathBuf, f: &str| fs::read_to_string(p.join(f)).unwrap_or_default();
     fisik
-        .map(|p| fs::read_to_string(p.join("operstate")).is_ok_and(|s| s.trim() == "up"))
+        // Sebagian driver selalu menjawab `unknown`; pembawanya tetap terbaca.
+        .map(|p| match isi(&p, "operstate").trim() {
+            "up" => true,
+            "unknown" => isi(&p, "carrier").trim() == "1",
+            _ => false,
+        })
         .reduce(|a, b| a || b)
 }
 
