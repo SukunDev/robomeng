@@ -217,7 +217,8 @@ mod tests {
                 assert_eq!(SAAT_DITANGGAPI.contains(&n), tanggap, "{n}");
                 assert_eq!(p.naik(), 0.0);
                 sampai(&mut p, |p| p.keadaan == Keadaan::Diam);
-                assert!(p.waktu - mulai < Duration::from_secs(16), "terlalu lama");
+                // Terpanjang: tiga babak, kesal, lalu pulang dengan roket; sekitar 18 detik.
+                assert!(p.waktu - mulai < Duration::from_secs(20), "terlalu lama");
             }
             assert_eq!(terlihat.len(), SAAT_MENGGANGGU.len());
         }

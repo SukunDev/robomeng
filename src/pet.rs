@@ -62,6 +62,14 @@ const EKSPRESI_SANTAI: [&str; 8] = [
     "lirik-kanan",
     "lirik-atas",
 ];
+/// Kegiatan kecil dengan seluruh badan, juga saat santai.
+const KEGIATAN_SANTAI: &[&str] = &[
+    "santai-bola",
+    "santai-gelembung",
+    "santai-kupu",
+    "santai-siram",
+    "santai-senam",
+];
 // Tiap interaksi punya beberapa animasi yang dipilih acak; lihat aturan di CLAUDE.md.
 const SAAT_DIKLIK: &[&str] = &["senang", "tertawa", "kedip-mata"];
 const SAAT_DISENTUH: &[&str] = &["lirik-atas", "kaget", "senang"];
@@ -1226,7 +1234,12 @@ impl Pet {
             }
             return;
         }
-        if self.acak.antara(0, 99) < 55 {
+        let undian = self.acak.antara(0, 99);
+        if undian < 25 {
+            self.bereaksi(KEGIATAN_SANTAI, 0);
+            return;
+        }
+        if undian < 60 {
             let ms = self.acak.lama(LAMA_EKSPRESI_MS).as_millis() as u64;
             self.bereaksi(&EKSPRESI_SANTAI, ms);
             return;
@@ -1797,6 +1810,7 @@ mod tests {
         let p = pet(0);
         for pilihan in [
             &EKSPRESI_SANTAI[..],
+            KEGIATAN_SANTAI,
             SAAT_DIKLIK,
             SAAT_DISENTUH,
             SAAT_KESAL,

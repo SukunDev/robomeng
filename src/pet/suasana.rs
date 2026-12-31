@@ -262,6 +262,7 @@ pub(super) fn gerak(nama: &str, t: f64) -> Option<(f64, f64)> {
         "game-menang" => (0.07 * ayun(0.36), 0.0),
         "sukses-konfeti" | "pesta-topi" => (0.05 * ayun(0.44), 0.0),
         "gagal-panik" => (0.03 * ayun(0.26), 2.0 * ayun(0.52)),
+        "santai-senam" => (0.02 * ayun(0.46), 2.5 * ayun(0.92)),
         "kenyang-buncit" => (0.03 * ayun(0.96), 0.0),
         _ => return None,
     })
