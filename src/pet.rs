@@ -839,7 +839,10 @@ impl Pet {
     pub fn gambar(&self) -> (&Frame, bool) {
         let menyamping = matches!(
             self.keadaan,
-            Keadaan::Jalan { .. } | Keadaan::JalanDiTepi { .. } | Keadaan::Diseret(TERAYUN)
+            Keadaan::Jalan { .. }
+                | Keadaan::DiTepi(_)
+                | Keadaan::JalanDiTepi { .. }
+                | Keadaan::Diseret(TERAYUN)
         );
         let di_dinding = matches!(
             self.keadaan,
