@@ -78,7 +78,9 @@ use crate::{
     dunia::{Dunia, Jendela},
     hyprland,
     kendali::{self, Penerima, Perintah},
-    musik, pc,
+    musik,
+    opsi::{Fitur, Opsi},
+    pc,
     pet::{Arah, Pet, Tembus},
     sprite::{Letak, SudutBulat, Tirai, lukis, tembuskan},
     waktu::{self, Waktu},
@@ -198,8 +200,7 @@ struct Layar {
     selesai: bool,
 }
 
-/// `jeda_tidur`: lama pengguna tidak menyentuh PC sampai pet tidur; nol berarti tidak pernah.
-pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dyn Error>> {
+pub fn jalankan(pet: Pet, skala: u32, opsi: &Opsi) -> Result<(), Box<dyn Error>> {
     let koneksi = Connection::connect_to_env()?;
     let (global, antrean) = registry_queue_init(&koneksi)?;
     let qh = antrean.handle();
@@ -270,20 +271,26 @@ pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dy
     };
 
     // Pemberitahuan idle berlaku selama objeknya hidup, jadi disimpan sampai program selesai.
-    let _idle = (!jeda_tidur.is_zero())
+    let _idle = (!opsi.tidur.is_zero())
         .then(|| {
             let pemberi: ExtIdleNotifierV1 = global.bind(&qh, 1..=2, TanpaKejadian).ok()?;
-            let ms = jeda_tidur.as_millis().try_into().unwrap_or(u32::MAX);
+            let ms = opsi.tidur.as_millis().try_into().unwrap_or(u32::MAX);
             let seat = layar.seat.seats().next()?;
             Some(pemberi.get_idle_notification(ms, &seat, &qh, DataIdle))
         })
         .flatten();
     pantau_kursor(&event_loop.handle())?;
     pantau_jendela(&event_loop.handle())?;
-    pantau_pc(&event_loop.handle())?;
-    pantau_musik(&event_loop.handle())?;
-    pantau_aplikasi(&event_loop.handle())?;
-    pantau_waktu(&event_loop.handle())?;
+    for (fitur, pantau) in [
+        (Fitur::Pc, pantau_pc as fn(&LoopHandle<Layar>) -> _),
+        (Fitur::Musik, pantau_musik),
+        (Fitur::Kerja, pantau_aplikasi),
+        (Fitur::Waktu, pantau_waktu),
+    ] {
+        if opsi.aktif(fitur) {
+            pantau(&event_loop.handle())?;
+        }
+    }
     // Soketnya dihapus saat program selesai.
     let _penerima = terima_perintah(&event_loop.handle())?;
 

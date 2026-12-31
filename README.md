@@ -39,8 +39,11 @@ cargo run --release
 | `--intip <detik>` | 180; `0` untuk mati |
 | `--main <detik>` | 300; `0` untuk mati |
 | `--ganggu <detik>` | 600; `0` untuk mati |
+| `--tanpa <daftar>` | Tidak ada; pilihannya `pc`, `musik`, `kerja`, `waktu` |
 | `--kirim <perintah>` | `sembunyi`, `tampil`, `ganti`, `sukses`, `gagal`, atau `"coba <reaksi>"` |
 | `--tidur <detik>` | 180; `0` untuk mati |
+
+Opsi yang sama bisa ditulis di `~/.config/robomeng/robomeng.conf`.
 
 ## Status
 

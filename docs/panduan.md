@@ -81,6 +81,18 @@ Yang dibaca hanya nama aplikasi yang aktif. Daftarnya ada di `src/aplikasi.rs`.
 - **Pukul 23.00 sampai 05.00**: pet berselimut dan mengantuk. Sekali tiap jam ia muncul di depan jendela, mengingatkan Anda untuk tidur.
 - **31 Desember mulai pukul 18.00, dan 1 Januari**: pet memakai topi pesta. Tepat tengah malam ia muncul dengan kembang api.
 
+## Pengaturan
+
+Semua opsi bisa ditulis di `~/.config/robomeng/robomeng.conf`, satu tiap baris. Opsi di baris perintah mengalahkan isi file ini.
+
+```
+# jeda dalam detik; 0 = mati
+ganggu = 900
+main = 300
+# matikan reaksi: pc, musik, kerja, waktu
+tanpa = waktu, kerja
+```
+
 ## Perintah
 
 Pet yang sedang berjalan bisa diperintah dari terminal atau tombol pintas:
