@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 authors = ["SukunDev <sukundev32@gmail.com>"]
 description = "Robot kucing pixel art yang hidup di desktop Wayland dan merespons interaksi"
+license = "MIT"
 publish = false
 
 [dependencies]
