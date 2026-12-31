@@ -103,6 +103,7 @@ Pet yang sedang berjalan bisa diperintah dari terminal atau tombol pintas:
 ```sh
 robomeng --kirim ganti          # sembunyi, atau muncul lagi
 robomeng --kirim "warna hitam"  # krem, hitam, oranye, abu, mint, merah-muda
+robomeng --kirim "ingatkan 25"  # 25 menit lagi; 90d = detik, 2j = jam, batal = hapus semua
 robomeng --kirim sukses         # atau gagal: pet muncul di depan dan mengabarkannya
 robomeng --kirim "coba panas"   # picu reaksi: ganggu, main, panas, kenyang, lemas, musik, koding, gambar, game, baca, malam, pesta
 ```

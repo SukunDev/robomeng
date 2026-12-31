@@ -17,7 +17,7 @@ use std::{
     os::unix::net::UnixStream,
     path::PathBuf,
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 use smithay_client_toolkit::{
@@ -89,7 +89,7 @@ use crate::{
     musik,
     opsi::{Fitur, Opsi},
     pc,
-    pet::{Arah, Pet, Tembus},
+    pet::{Arah, Laporan, Pet, Tembus},
     sprite::{Letak, SudutBulat, Tirai, lukis, tembuskan},
     waktu::{self, Waktu},
 };
@@ -98,6 +98,7 @@ use crate::{
 const JEDA_KURSOR: Duration = Duration::from_millis(200);
 /// Seberapa sering dunia pet diperiksa bila ada yang berubah.
 const JEDA_DUNIA: Duration = Duration::from_millis(150);
+const JEDA_PENGINGAT: Duration = Duration::from_secs(1);
 /// Tepi yang terpakai lebih dari ini (piksel layar) dianggap bar.
 const TEBAL_BAR: i32 = 8;
 /// Pet berhenti melirik bila kursor diam selama ini.
@@ -199,6 +200,9 @@ struct Layar {
     gambar_pet: wl_surface::WlSurface,
     letak_pet: wl_subsurface::WlSubsurface,
     pet: Pet,
+    /// Kapan saja pengguna minta diingatkan. Memakai jam dinding, supaya tetap benar setelah
+    /// laptop tidur.
+    pengingat: Vec<SystemTime>,
     skala: u32,
     /// Ukuran permukaan utama; nol sampai compositor memberitahukannya.
     ukuran: (u32, u32),
@@ -275,6 +279,7 @@ pub fn jalankan(pet: Pet, skala: u32, opsi: &Opsi) -> Result<(), Box<dyn Error>>
         gambar_pet,
         letak_pet,
         pet,
+        pengingat: Vec::new(),
         skala,
         ukuran: (0, 0),
         tampilan: None,
@@ -298,6 +303,7 @@ pub fn jalankan(pet: Pet, skala: u32, opsi: &Opsi) -> Result<(), Box<dyn Error>>
         .flatten();
     pantau_kursor(&event_loop.handle())?;
     pantau_jendela(&event_loop.handle())?;
+    pantau_pengingat(&event_loop.handle())?;
     for (fitur, pantau) in [
         (Fitur::Pc, pantau_pc as fn(&LoopHandle<Layar>) -> _),
         (Fitur::Musik, pantau_musik),
@@ -441,6 +447,21 @@ fn pantau_aplikasi(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn pantau_pengingat(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    handle.insert_source(Timer::from_duration(JEDA_PENGINGAT), |_, _, layar| {
+        let sekarang = SystemTime::now();
+        let semula = layar.pengingat.len();
+        layar.pengingat.retain(|t| *t > sekarang);
+        if layar.pengingat.len() < semula {
+            layar.maju();
+            layar.segarkan_kursor();
+            layar.pet.kabari(Laporan::Pengingat);
+        }
+        TimeoutAction::ToDuration(JEDA_PENGINGAT)
+    })?;
+    Ok(())
+}
+
 fn pantau_waktu(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     handle.insert_source(Timer::immediate(), |_, _, layar| {
         layar.maju();
@@ -545,6 +566,11 @@ impl Layar {
             Perintah::Coba(apa) => pet.coba(apa),
             Perintah::Kabar(l) => pet.kabari(l),
             Perintah::Warna(w) => pet.ganti_warna(w),
+            Perintah::Ingatkan(lama) => {
+                self.pengingat.push(SystemTime::now() + lama);
+                pet.mencatat();
+            }
+            Perintah::BatalIngatkan => self.pengingat.clear(),
         }
     }
 

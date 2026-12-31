@@ -148,7 +148,7 @@ impl Pet {
 
     /// Bereaksi hanya bila pet sedang tidak sibuk dengan pengguna atau permainannya. Ekspresi yang
     /// sedang diputar diselesaikan dulu.
-    fn bereaksi_santai(&mut self, pilihan: &'static [&'static str]) {
+    pub(super) fn bereaksi_santai(&mut self, pilihan: &'static [&'static str]) {
         if self.rencana.is_some() || self.tingkat_klik.is_some() || self.makan.is_some() {
             return;
         }

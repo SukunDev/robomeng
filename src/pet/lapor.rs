@@ -8,6 +8,8 @@ pub enum Laporan {
     BateraiLemah,
     Larut,
     TahunBaru,
+    /// Pengingat yang diminta pengguna sudah waktunya.
+    Pengingat,
     /// Pekerjaan yang ditunggu pengguna berhasil atau gagal, misalnya build.
     Sukses,
     Gagal,
@@ -15,10 +17,11 @@ pub enum Laporan {
 
 impl Laporan {
     #[cfg(test)]
-    pub(super) const SEMUA: [Self; 5] = [
+    pub(super) const SEMUA: [Self; 6] = [
         Self::BateraiLemah,
         Self::Larut,
         Self::TahunBaru,
+        Self::Pengingat,
         Self::Sukses,
         Self::Gagal,
     ];
@@ -28,6 +31,7 @@ impl Laporan {
             Self::BateraiLemah => &["lemas-lapor", "lemas-baterai", "lemas-oleng"],
             Self::Larut => &["malam-jam", "malam-bantal", "malam-selimut"],
             Self::TahunBaru => &["pesta-api", "pesta-terompet", "pesta-topi"],
+            Self::Pengingat => &["ingat-weker", "ingat-lonceng", "ingat-papan"],
             Self::Sukses => &["sukses-konfeti", "sukses-piala", "sukses-jempol"],
             Self::Gagal => &["gagal-panik", "gagal-kutu", "gagal-pingsan"],
         }
@@ -38,12 +42,20 @@ impl Laporan {
         match self {
             Self::Sukses | Self::Gagal => 0,
             Self::BateraiLemah | Self::Larut => 1,
+            Self::Pengingat => 2,
             Self::TahunBaru => 4,
         }
     }
 }
 
+/// Tanda bahwa permintaan pengingat sudah diterima.
+pub(super) const SAAT_MENCATAT: &[&str] = &["catat-tulis", "catat-hormat", "catat-putar"];
+
 impl Pet {
+    pub fn mencatat(&mut self) {
+        self.bereaksi_santai(SAAT_MENCATAT);
+    }
+
     /// Sampaikan secepatnya. Bila pet sedang sibuk atau pengguna pergi, tunggu dulu.
     pub fn kabari(&mut self, l: Laporan) {
         self.antre_lapor(l);

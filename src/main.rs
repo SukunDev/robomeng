@@ -36,6 +36,8 @@ Pemakaian: robomeng [opsi]
   --kirim <perintah>   kirim perintah ke pet yang sedang berjalan, lalu selesai:
                        sembunyi, tampil, ganti (sembunyi atau tampil),
                        \"warna <nama>\",
+                       \"ingatkan <lama>\" (25 = menit, 90d = detik, 2j = jam),
+                       \"ingatkan batal\",
                        sukses atau gagal (kabar pekerjaan, misalnya build),
                        atau \"coba <reaksi>\": ganggu, main, panas, kenyang, lemas, musik,
                        koding, gambar, game, baca, malam, pesta

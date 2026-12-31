@@ -27,6 +27,8 @@ pub enum Perintah {
     Coba(Coba),
     Kabar(Laporan),
     Warna(Warna),
+    Ingatkan(Duration),
+    BatalIngatkan,
 }
 
 impl Perintah {
@@ -39,11 +41,30 @@ impl Perintah {
             "gagal" => Self::Kabar(Laporan::Gagal),
             lain => match lain.split_once(' ')? {
                 ("coba", nama) => Self::Coba(Coba::baca(nama)?),
+                ("ingatkan", "batal") => Self::BatalIngatkan,
+                ("ingatkan", lama) => Self::Ingatkan(baca_lama(lama)?),
                 ("warna", nama) => Self::Warna(Warna::baca(nama)?),
                 _ => return None,
             },
         })
     }
+}
+
+/// `25` atau `25m` berarti menit, `90d` detik, dan `2j` jam. Paling lama sehari.
+fn baca_lama(teks: &str) -> Option<Duration> {
+    let (angka, detik) = match teks
+        .trim()
+        .split_at_checked(teks.trim().len().checked_sub(1)?)?
+    {
+        (angka, "d") => (angka, 1),
+        (angka, "m") => (angka, 60),
+        (angka, "j") => (angka, 3_600),
+        _ => (teks.trim(), 60),
+    };
+    let lama = angka.parse::<u64>().ok()?.checked_mul(detik)?;
+    (1..=86_400)
+        .contains(&lama)
+        .then(|| Duration::from_secs(lama))
 }
 
 fn alamat() -> Option<PathBuf> {
@@ -152,5 +173,20 @@ mod tests {
         );
         assert_eq!(Perintah::baca("coba terbang"), None);
         assert_eq!(Perintah::baca(""), None);
+        let ingatkan = |s| Some(Perintah::Ingatkan(Duration::from_secs(s)));
+        assert_eq!(Perintah::baca("ingatkan 25"), ingatkan(1_500));
+        assert_eq!(Perintah::baca("ingatkan 90d"), ingatkan(90));
+        assert_eq!(Perintah::baca("ingatkan 2j"), ingatkan(7_200));
+        assert_eq!(
+            Perintah::baca("ingatkan batal"),
+            Some(Perintah::BatalIngatkan)
+        );
+        for salah in ["0", "-5", "j", "25é", "25j", "99999999999999999999", ""] {
+            assert_eq!(
+                Perintah::baca(&format!("ingatkan {salah}")),
+                None,
+                "{salah}"
+            );
+        }
     }
 }

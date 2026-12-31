@@ -1827,6 +1827,7 @@ mod tests {
             ganggu::SAAT_DITANGGAPI,
             ganggu::SAAT_DICUEKIN,
             suasana::SAAT_DICAS,
+            lapor::SAAT_MENCATAT,
             makan::FILE_DATANG,
             makan::FILE_BATAL,
             makan::FILE_DIMAKAN,
