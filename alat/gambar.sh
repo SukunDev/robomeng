@@ -20,6 +20,7 @@ aseprite -b "$hasil/sumber.aseprite" --sheet-type rows --sheet-columns 24 --merg
 
 aseprite -b --script-param f="$hasil/sumber.aseprite" --script-param o="$hasil/kepala.json" \
   --script alat/kepala.lua
+[ -s "$hasil/kepala.json" ] || { echo "letak kepala gagal dibuat" >&2; exit 1; }
 
 tag() { jq -c '.meta.frameTags[] | [.name, .from, .to]' "$1"; }
 if tag "$aset/sprite.json" | grep -vxFf <(tag "$hasil/sprite.json"); then

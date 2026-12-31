@@ -24,6 +24,13 @@ impl Warna {
         ("merah-muda", Self::MerahMuda),
     ];
 
+    pub fn nama(self) -> &'static str {
+        Self::SEMUA
+            .iter()
+            .find(|(_, s)| *s == self)
+            .map_or("", |s| s.0)
+    }
+
     pub fn baca(nama: &str) -> Option<Self> {
         Self::SEMUA.iter().find(|(n, _)| *n == nama).map(|w| w.1)
     }

@@ -114,6 +114,14 @@ impl Opsi {
         Ok(())
     }
 
+    fn terapkan_dandanan(&mut self, isi: &str) {
+        for (nama, nilai) in isi.lines().filter_map(|b| b.split_once(" = ")) {
+            if matches!(nama, "warna" | "aksesori") {
+                let _ = self.atur(nama, nilai);
+            }
+        }
+    }
+
     /// Opsi bawaan ditambah file pengaturan, bila ada.
     pub fn dari_file() -> Result<Self, String> {
         let mut opsi = Self::default();
@@ -126,35 +134,32 @@ impl Opsi {
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => return Err(gagal(e.to_string())),
         }
-        // Pilihan terakhir lewat perintah mengalahkan file pengaturan. Bila isinya rusak, abaikan.
+        // Pilihan terakhir lewat perintah mengalahkan file pengaturan. Baris yang rusak diabaikan.
         if let Some(isi) = alamat_dandanan().and_then(|a| fs::read_to_string(a).ok()) {
-            let mut diingat = Self::default();
-            if diingat.terapkan(&isi).is_ok() {
-                (opsi.warna, opsi.aksesori) = (diingat.warna, diingat.aksesori);
-            }
+            opsi.terapkan_dandanan(&isi);
         }
         Ok(opsi)
     }
 }
 
-/// Simpan pilihan pengguna untuk dipakai saat pet dinyalakan lagi. Gagal menyimpan tidak penting.
-pub fn ingat_dandanan(dandanan: (Warna, Aksesori)) {
+/// Simpan pilihan yang dikirim pengguna untuk dipakai saat pet dinyalakan lagi. Hanya yang dikirim,
+/// supaya yang lain tetap mengikuti file pengaturan. Gagal menyimpan tidak penting.
+pub fn ingat(nama: &str, nilai: &str) {
     if let Some(alamat) = alamat_dandanan() {
         if let Some(folder) = alamat.parent() {
             let _ = fs::create_dir_all(folder);
         }
-        let _ = fs::write(alamat, isi_dandanan(dandanan));
+        let lama = fs::read_to_string(&alamat).unwrap_or_default();
+        let _ = fs::write(alamat, perbarui(&lama, nama, nilai));
     }
 }
 
-fn isi_dandanan((warna, aksesori): (Warna, Aksesori)) -> String {
-    let warna = Warna::SEMUA
-        .iter()
-        .find(|w| w.1 == warna)
-        .map_or("", |w| w.0);
-    let aksesori = Aksesori::SEMUA.iter().find(|a| a.1 == aksesori);
-    let aksesori = aksesori.map_or("", |a| a.0);
-    format!("warna = {warna}\naksesori = {aksesori}\n")
+fn perbarui(isi: &str, nama: &str, nilai: &str) -> String {
+    let lain = |b: &&str| b.split_once(" = ").is_some_and(|(n, _)| n != nama);
+    let mut baris: Vec<&str> = isi.lines().filter(lain).collect();
+    let baru = format!("{nama} = {nilai}");
+    baris.push(&baru);
+    baris.join("\n") + "\n"
 }
 
 fn alamat_dandanan() -> Option<PathBuf> {
@@ -189,14 +194,27 @@ mod tests {
     }
 
     #[test]
-    fn dandanan_tersimpan_utuh() {
-        for (_, w) in Warna::SEMUA {
-            for (_, a) in Aksesori::SEMUA {
-                let mut o = Opsi::default();
-                o.terapkan(&isi_dandanan((w, a))).unwrap();
-                assert_eq!((o.warna, o.aksesori), (w, a));
-            }
+    fn hanya_dandanan_yang_dikirim_yang_diingat() {
+        let mut isi = String::new();
+        for (nama, a) in Aksesori::SEMUA {
+            isi = perbarui(&isi, "aksesori", nama);
+            let mut o = Opsi::default();
+            o.terapkan("warna = mint").unwrap();
+            o.terapkan_dandanan(&isi);
+            assert_eq!(
+                (o.warna, o.aksesori),
+                (Warna::Mint, a),
+                "warna dari file tetap"
+            );
         }
+        for (nama, w) in Warna::SEMUA {
+            isi = perbarui(&isi, "warna", nama);
+            let mut o = Opsi::default();
+            o.terapkan_dandanan(&format!("rusak\nwarna = x\nganggu = 1\n{isi}"));
+            assert_eq!((o.warna, o.aksesori), (w, Aksesori::Bunga));
+            assert_eq!(o.ganggu, Opsi::default().ganggu);
+        }
+        assert_eq!(isi.lines().count(), 2);
     }
 
     #[test]

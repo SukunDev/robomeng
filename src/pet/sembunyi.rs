@@ -79,15 +79,6 @@ impl Pet {
         piksel.iter().filter(|p| p[3] > 0).count() < KOSONG
     }
 
-    /// Warna dan aksesori yang berlaku, termasuk yang masih menunggu dipakai.
-    pub fn dandanan(&self) -> (Warna, Aksesori) {
-        let (warna, aksesori) = self.karakter.dandanan();
-        (
-            self.warna_baru.unwrap_or(warna),
-            self.aksesori_baru.unwrap_or(aksesori),
-        )
-    }
-
     /// Pergi lewat pintu, portal, atau asap, di lapisan yang sekarang.
     pub(super) fn menghilang(&mut self) {
         self.rencana = None;

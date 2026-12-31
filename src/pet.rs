@@ -928,7 +928,8 @@ impl Pet {
     /// `lama`: sejak kapan PC tidak disentuh.
     pub fn pengguna_kembali(&mut self, lama: Duration) {
         self.pengguna_pergi = false;
-        if lama >= LAMA_PERGI {
+        // Sambutan yang terlambat tidak ada artinya.
+        if lama >= LAMA_PERGI && !self.sembunyi && !self.dunia.layar_penuh {
             self.antre_lapor(Laporan::Sambutan);
         }
         if matches!(self.keadaan, Keadaan::Tidur(_)) {

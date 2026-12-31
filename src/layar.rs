@@ -204,6 +204,9 @@ struct Layar {
     /// laptop tidur.
     pengingat: Vec<SystemTime>,
     pergi_sejak: Option<SystemTime>,
+    jeda_tidur: Duration,
+    /// Jam dinding saat terakhir diperiksa, untuk mengetahui bahwa laptop baru bangun.
+    jam_terakhir: SystemTime,
     skala: u32,
     /// Ukuran permukaan utama; nol sampai compositor memberitahukannya.
     ukuran: (u32, u32),
@@ -282,6 +285,8 @@ pub fn jalankan(pet: Pet, skala: u32, opsi: &Opsi) -> Result<(), Box<dyn Error>>
         pet,
         pengingat: Vec::new(),
         pergi_sejak: None,
+        jeda_tidur: opsi.tidur,
+        jam_terakhir: SystemTime::now(),
         skala,
         ukuran: (0, 0),
         tampilan: None,
@@ -459,6 +464,13 @@ fn pantau_aplikasi(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
 fn pantau_pengingat(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     handle.insert_source(Timer::from_duration(JEDA_PENGINGAT), |_, _, layar| {
         let sekarang = SystemTime::now();
+        // Laptop yang ditidurkan sebelum sempat dianggap ditinggal.
+        let lalu = std::mem::replace(&mut layar.jam_terakhir, sekarang);
+        let lompat = sekarang.duration_since(lalu).unwrap_or_default();
+        if lompat > JEDA_PENGINGAT * 60 && layar.pergi_sejak.is_none() {
+            layar.maju();
+            layar.pet.pengguna_kembali(lompat);
+        }
         let semula = layar.pengingat.len();
         layar.pengingat.retain(|t| *t > sekarang);
         if layar.pengingat.len() < semula {
@@ -576,11 +588,11 @@ impl Layar {
             Perintah::Kabar(l) => pet.kabari(l),
             Perintah::Warna(w) => {
                 pet.ganti_warna(w);
-                opsi::ingat_dandanan(pet.dandanan());
+                opsi::ingat("warna", w.nama());
             }
             Perintah::Aksesori(a) => {
                 pet.ganti_aksesori(a);
-                opsi::ingat_dandanan(pet.dandanan());
+                opsi::ingat("aksesori", a.nama());
             }
             Perintah::Ingatkan(lama) => {
                 self.pengingat.push(SystemTime::now() + lama);
@@ -1268,7 +1280,8 @@ impl Dispatch2<ExtIdleNotificationV1, Layar> for DataIdle {
         layar.maju();
         match kejadian {
             ext_idle_notification_v1::Event::Idled => {
-                layar.pergi_sejak = Some(SystemTime::now());
+                // Kabarnya baru datang setelah PC tidak disentuh selama ini.
+                layar.pergi_sejak = SystemTime::now().checked_sub(layar.jeda_tidur);
                 layar.pet.pengguna_pergi();
             }
             ext_idle_notification_v1::Event::Resumed => {

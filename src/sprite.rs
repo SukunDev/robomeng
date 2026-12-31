@@ -26,7 +26,7 @@ pub struct Karakter {
     kepala: Vec<Option<Kepala>>,
     aksesori: Aksesori,
     /// Piksel asli di balik aksesori: nomor frame, letak bytenya, dan warnanya.
-    tertutup: Vec<(usize, usize, [u8; 4])>,
+    tertutup: Vec<(u32, u32, [u8; 4])>,
 }
 
 #[derive(Deserialize)]
@@ -77,6 +77,9 @@ impl Karakter {
         self.kepala = serde_json::from_str(json)?;
         if self.kepala.len() != self.frame.len() {
             return Err("isi kepala.json tidak sebanyak frame".into());
+        }
+        if self.kepala.iter().flatten().any(|k| k.2 < 1) {
+            return Err("lebar kepala di kepala.json tidak boleh nol".into());
         }
         Ok(())
     }
@@ -185,7 +188,8 @@ impl Karakter {
     /// Pasang hiasan kepala, menggantikan yang lama.
     pub fn pasang(&mut self, baru: Aksesori) {
         for (n, i, asli) in self.tertutup.drain(..).rev() {
-            self.frame[n].piksel[i..i + 4].copy_from_slice(&asli);
+            let i = i as usize;
+            self.frame[n as usize].piksel[i..i + 4].copy_from_slice(&asli);
         }
         self.aksesori = baru;
         let (lebar, tinggi) = (self.lebar as i32, self.tinggi as i32);
@@ -199,14 +203,12 @@ impl Karakter {
                 }
                 let i = ((y * lebar + x) * 4) as usize;
                 let p = &mut self.frame[n].piksel[i..i + 4];
-                self.tertutup.push((n, i, [p[0], p[1], p[2], p[3]]));
+                self.tertutup
+                    .push((n as u32, i as u32, [p[0], p[1], p[2], p[3]]));
                 p.copy_from_slice(&warna);
             }
         }
-    }
-
-    pub fn dandanan(&self) -> (Warna, Aksesori) {
-        (self.warna, self.aksesori)
+        self.tertutup.shrink_to_fit();
     }
 
     /// Warna mata yang terang dan yang redup, dalam urutan byte piksel.

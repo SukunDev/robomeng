@@ -1,7 +1,10 @@
 //! Hiasan kepala yang ditempelkan ke gambar karakter saat dimuat.
 
-/// Letak kepala di sebuah frame: kolom tengah dan baris puncaknya.
-pub type Kepala = (i32, i32);
+/// Letak kepala di sebuah frame: kolom tengah, baris puncak, dan lebarnya.
+pub type Kepala = (i32, i32, i32);
+
+/// Lebar kepala yang tidak diperkecil.
+const LEBAR_UTUH: i32 = 24;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Aksesori {
@@ -22,12 +25,19 @@ impl Aksesori {
         ("bunga", Self::Bunga),
     ];
 
+    pub fn nama(self) -> &'static str {
+        Self::SEMUA
+            .iter()
+            .find(|(_, s)| *s == self)
+            .map_or("", |s| s.0)
+    }
+
     pub fn baca(nama: &str) -> Option<Self> {
         Self::SEMUA.iter().find(|(n, _)| *n == nama).map(|a| a.1)
     }
 
-    /// Gambarnya, dan letak sudut kiri atasnya dari `Kepala`.
-    fn gambar(self) -> (&'static [&'static str], Kepala) {
+    /// Gambarnya, dan letak sudut kiri atasnya dari puncak kepala.
+    fn gambar(self) -> (&'static [&'static str], (i32, i32)) {
         match self {
             Self::Tidak => (&[], (0, 0)),
             Self::Topi => (
@@ -70,16 +80,26 @@ impl Aksesori {
         }
     }
 
-    /// Titik-titik hiasan pada kepala di `k`: kolom, baris, dan warnanya (BGRA).
+    /// Titik-titik hiasan pada kepala di `k`: kolom, baris, dan warnanya (BGRA). Ikut mengecil bersama
+    /// kepalanya.
     pub fn titik(self, k: Kepala) -> impl Iterator<Item = (i32, i32, [u8; 4])> {
         let (baris, geser) = self.gambar();
-        baris.iter().enumerate().flat_map(move |(y, b)| {
-            b.bytes().enumerate().filter_map(move |(x, h)| {
-                Some((
-                    k.0 + geser.0 + x as i32,
-                    k.1 + geser.1 + y as i32,
-                    warna(h)?,
-                ))
+        let (tengah, puncak, lebar) = k;
+        let kecil = move |v: i32| (v * lebar).div_euclid(LEBAR_UTUH);
+        let asal = move |v: i32| (v * LEBAR_UTUH + LEBAR_UTUH / 2) / lebar;
+        let sisi = |n: usize| (n as i32 * lebar + LEBAR_UTUH - 1) / LEBAR_UTUH;
+        let (w, h) = (
+            sisi(baris.first().map_or(0, |b| b.len())),
+            sisi(baris.len()),
+        );
+        (0..h).flat_map(move |y| {
+            (0..w).filter_map(move |x| {
+                let huruf = baris
+                    .get(asal(y) as usize)?
+                    .as_bytes()
+                    .get(asal(x) as usize)?;
+                let (kiri, atas) = (tengah + kecil(geser.0), puncak + kecil(geser.1));
+                Some((kiri + x, atas + y, warna(*huruf)?))
             })
         })
     }
