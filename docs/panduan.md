@@ -12,6 +12,14 @@ cargo run --release -- --main 30   # bermain rata-rata tiap 30 detik
 cargo test
 ```
 
+## Memasang
+
+```sh
+cargo install --path .
+```
+
+Lalu jalankan `robomeng` dari autostart compositor, supaya pet muncul tiap login.
+
 ## Interaksi
 
 | Yang Anda lakukan | Reaksi pet |

@@ -31,6 +31,13 @@ Jangan pernah memakai skew atau shear, yaitu menggeser tiap baris gambar ke samp
 - Pet tidak boleh berhenti bergerak saat workspace berganti. Selama animasinya (`workspace`, `activespecial`), cukup tunda commit permukaan utama yang bisa menunggu.
 - Gambar mengikuti refresh layar (frame callback) dan hanya saat ada yang berubah.
 
+## Suasana dan kabar
+
+- Keadaan yang berlangsung lama (CPU, musik, aplikasi, waktu) adalah `Suasana` di `src/pet/suasana.rs`, dengan animasi `mulai`, `selama`, dan `selesai`. Yang membaca keadaannya ada di modul sendiri (`src/pc.rs`, `src/musik.rs`, `src/aplikasi.rs`, `src/waktu.rs`) dan tidak tahu apa pun soal pet.
+- Yang perlu diketahui pengguna adalah `Laporan` di `src/pet/lapor.rs`. Pet menyampaikannya di depan jendela, dan klik tetap tembus.
+- Jangan menahan event loop. Yang bisa lambat dijawab (D-Bus) dijalankan di utas sendiri; soket dibaca tanpa menunggu.
+- Kejadian baru wajib ditambahkan ke `src/pet/uji_acak.rs`.
+
 ## Gambar
 
 - Sumber gambar: `assets/karakter/robot-kucing/sumber.aseprite` (32x32, layer `kaki`, `badan`, `tangan`, `kepala`, `wajah`). Pakai palet yang sudah ada.
