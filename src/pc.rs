@@ -10,6 +10,7 @@ const CPU_SIBUK: Ambang = Ambang::baru(0.85, 0.6, 5, 4);
 const RAM_PENUH: Ambang = Ambang::baru(0.9, 0.82, 3, 3);
 /// Berapa kali berturut-turut terlihat putus; Wi-Fi yang berpindah titik akses tidak dihitung.
 const KALI_PUTUS: u32 = 4;
+const BEDA_TERANG: f64 = 0.15;
 const BATERAI_LEMAH: f64 = 0.2;
 const BATERAI_PULIH: f64 = 0.25;
 
@@ -74,12 +75,16 @@ pub struct Pemantau {
     hitung_ram: u32,
     hitung_putus: u32,
     baterai: Option<PathBuf>,
+    lampu: Option<PathBuf>,
+    /// Kecerahan layar saat terakhir ditanggapi, dan saat terakhir dibaca.
+    terang: Option<(f64, f64)>,
 }
 
 impl Pemantau {
     pub fn baru() -> Self {
         Self {
             baterai: cari_baterai(),
+            lampu: cari_lampu(),
             ..Self::default()
         }
     }
@@ -93,6 +98,30 @@ impl Pemantau {
         });
         self.olah_jaringan(tersambung());
         self.olah(&baca("/proc/stat"), &baca("/proc/meminfo"), baterai)
+    }
+
+    /// `Some(true)` bila pengguna baru saja menerangkan layar, `Some(false)` bila meredupkannya.
+    pub fn kecerahan_berubah(&mut self) -> Option<bool> {
+        let lampu = self.lampu.as_ref()?;
+        let angka = |f: &str| -> Option<f64> {
+            fs::read_to_string(lampu.join(f)).ok()?.trim().parse().ok()
+        };
+        let terang = angka("brightness")? / angka("max_brightness")?.max(1.0);
+        self.olah_terang(terang)
+    }
+
+    fn olah_terang(&mut self, kini: f64) -> Option<bool> {
+        let (acuan, lalu) = self.terang.unwrap_or((kini, kini));
+        self.terang = Some((acuan, kini));
+        // Tunggu sampai pengguna selesai menggesernya.
+        if (kini - lalu).abs() > 0.005 {
+            return None;
+        }
+        let berubah = (kini - acuan).abs() >= BEDA_TERANG;
+        if berubah {
+            self.terang = Some((kini, kini));
+        }
+        berubah.then_some(kini > acuan)
     }
 
     fn olah_jaringan(&mut self, tersambung: Option<bool>) {
@@ -131,6 +160,14 @@ impl Pemantau {
         });
         *k
     }
+}
+
+fn cari_lampu() -> Option<PathBuf> {
+    let lampu = fs::read_dir("/sys/class/backlight")
+        .ok()?
+        .flatten()
+        .next()?;
+    Some(lampu.path())
 }
 
 fn cari_baterai() -> Option<PathBuf> {
@@ -213,6 +250,20 @@ mod tests {
             "di antara batas"
         );
         assert_eq!(beban(&mut p, &mut w, 20, 4).last(), Some(&false));
+    }
+
+    #[test]
+    fn kecerahan_ditanggapi_sekali_setelah_selesai_digeser() {
+        let mut p = Pemantau::default();
+        let mut lihat = |n: &[f64]| {
+            n.iter()
+                .filter_map(|t| p.olah_terang(*t))
+                .collect::<Vec<_>>()
+        };
+        assert!(lihat(&[0.4, 0.4]).is_empty());
+        assert_eq!(lihat(&[0.5, 0.7, 0.9, 0.9, 0.9]), [true]);
+        assert!(lihat(&[0.85, 0.85, 0.9, 0.9]).is_empty(), "terlalu sedikit");
+        assert_eq!(lihat(&[0.2, 0.2, 0.2]), [false]);
     }
 
     #[test]

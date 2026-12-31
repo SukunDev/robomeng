@@ -68,6 +68,7 @@ Ia tidak menggerakkan kursor, tidak mengambil fokus, dan klik tetap diteruskan k
 | RAM di atas 90% | kekenyangan: perutnya buncit, cegukan |
 | Baterai 20% ke bawah | lemas, dan sekali muncul di depan jendela untuk memberi tahu |
 | Kabel dan Wi-Fi tidak tersambung | mengangkat antena, mukanya bersemut, atau bermain lompat kaktus; senang saat tersambung lagi |
+| Layar diterangkan atau diredupkan | silau, atau mencari cahaya |
 | Charger dipasang atau dicabut | berenergi, atau kebingungan |
 
 Angkanya dibaca tiap 2 detik dari `/proc` dan `/sys`, jadi ini juga jalan di luar Hyprland.

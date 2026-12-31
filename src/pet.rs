@@ -1988,6 +1988,8 @@ mod tests {
             ganggu::SAAT_DITANGGAPI,
             ganggu::SAAT_DICUEKIN,
             suasana::SAAT_DICAS,
+            suasana::SAAT_DITERANGKAN,
+            suasana::SAAT_DIREDUPKAN,
             lapor::SAAT_MENCATAT,
             info::SAAT_INFO,
             makan::FILE_DATANG,

@@ -432,6 +432,9 @@ fn pantau_pc(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
         layar.maju();
         layar.pet.catat_angka(pemantau.angka);
         layar.pet.perbarui_kondisi(kondisi);
+        if let Some(lebih_terang) = pemantau.kecerahan_berubah() {
+            layar.pet.kecerahan_berubah(lebih_terang);
+        }
         TimeoutAction::ToDuration(pc::JEDA_PERIKSA)
     })?;
     Ok(())

@@ -5,7 +5,7 @@ local kepala
 for _, l in ipairs(s.layers) do if l.name == "kepala" then kepala = l end end
 local tertutup = { "^pesta%-", "^musik%-pasang", "^musik%-lepas", "^joget%-", "^sukses%-piala",
   "^ingat%-weker", "^ingat%-papan", "^santai%-harta", "^payung", "^kejar%-terkam",
-  "^angkat%-", "^seret%-", "^gantung%-kelelawar", "^asap%-" }
+  "^angkat%-", "^seret%-", "^gantung%-kelelawar", "^asap%-", "^silau%-payung" }
 local lewati = {}
 for _, t in ipairs(s.tags) do
   for _, pola in ipairs(tertutup) do

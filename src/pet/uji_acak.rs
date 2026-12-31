@@ -76,6 +76,7 @@ fn kejadian(p: &mut Pet, a: &mut Acak, kursor: &mut (f64, f64)) -> bool {
             jaringan_putus: ya(a),
             dicas: Some(ya(a)),
         }),
+        16 if ya(a) => p.kecerahan_berubah(ya(a)),
         16 => p.atur_musik(ya(a)),
         17 => {
             p.atur_kegiatan(ya(a).then_some(Kegiatan::Koding));

@@ -25,6 +25,8 @@ pub enum Suasana {
 }
 
 pub(super) const SAAT_DICAS: &[&str] = &["cas-colok", "cas-isi", "cas-otot"];
+pub(super) const SAAT_DITERANGKAN: &[&str] = &["silau-kacamata", "silau-tutup", "silau-payung"];
+pub(super) const SAAT_DIREDUPKAN: &[&str] = &["gelap-senter", "gelap-lilin", "gelap-raba"];
 pub(super) const SAAT_DICABUT: &[&str] = &["kaget", "tutup-cari", "bangun-bingung"];
 
 const JOGET: &[&str] = &[
@@ -125,6 +127,14 @@ impl Pet {
             (Some(true), Some(false)) if !k.baterai_lemah => self.bereaksi_santai(SAAT_DICABUT),
             _ => {}
         }
+    }
+
+    pub fn kecerahan_berubah(&mut self, lebih_terang: bool) {
+        self.bereaksi_santai(if lebih_terang {
+            SAAT_DITERANGKAN
+        } else {
+            SAAT_DIREDUPKAN
+        });
     }
 
     pub fn catat_angka(&mut self, a: Angka) {
