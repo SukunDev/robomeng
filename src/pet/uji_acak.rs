@@ -86,6 +86,8 @@ fn kejadian(p: &mut Pet, a: &mut Acak, kursor: &mut (f64, f64)) -> bool {
                 larut: ya(a),
                 pesta: ya(a),
                 tahun_baru: ya(a),
+                hitung_mundur: ya(a).then_some(14 - a.antara(0, 1) as i8),
+                ..Waktu::default()
             });
         }
         18 => p.kabari(if ya(a) {

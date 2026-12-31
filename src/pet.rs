@@ -1421,7 +1421,7 @@ impl Pet {
     }
 
     fn animasi(&self) -> &[Frame] {
-        if matches!(self.keadaan, Keadaan::Info(_)) {
+        if matches!(self.keadaan, Keadaan::Info(_)) || self.menghitung_mundur() {
             return &self.layar_info;
         }
         self.karakter.animasi(match self.keadaan {

@@ -6,6 +6,7 @@
 use std::{f64::consts::TAU, time::Duration};
 
 use super::{Keadaan, Laporan, Pet, SELAMANYA, bermain::Rencana, suasana::gerak};
+use crate::sprite::Frame;
 
 const LOMPAT: &str = "ganggu-heboh";
 const LEDEK: &str = "ganggu-ledek";
@@ -22,6 +23,8 @@ const SEKITAR_KURSOR: u64 = 40;
 /// Kursor sedekat ini dari tepi pet dianggap menanggapi.
 const JARAK_TANGGAP: f64 = 4.0;
 
+const LAMA_MENGHITUNG: Duration = Duration::from_secs(20);
+
 impl Pet {
     pub fn atur_jeda_ganggu(&mut self, jeda: Duration) {
         self.jeda_ganggu = jeda;
@@ -30,7 +33,9 @@ impl Pet {
 
     /// Apakah pet sedang menunggu ditanggapi.
     pub fn mengganggu(&self) -> bool {
-        matches!(self.keadaan, Keadaan::Mengganggu(_)) && !self.ditanggapi
+        matches!(self.keadaan, Keadaan::Mengganggu(_))
+            && !self.ditanggapi
+            && self.melapor != Some(Laporan::HitungMundur)
     }
 
     /// Letak kursor selama pet mengganggu, dari kiri layar dan dari lantai.
@@ -88,9 +93,23 @@ impl Pet {
         self.ganggu_lagi();
     }
 
-    fn ganggu_lagi(&mut self) {
+    pub(super) fn ganggu_lagi(&mut self) {
         let nama = self.pilih(self.melapor.map_or(SAAT_MENGGANGGU, Laporan::animasi));
-        self.ganti(Keadaan::Mengganggu(nama), self.lama_utuh(nama, 2_000));
+        let lama = if self.melapor == Some(Laporan::HitungMundur) {
+            // Berakhir saat tahunnya berganti; ini hanya jaga-jaga.
+            self.keadaan = Keadaan::Mengganggu(nama);
+            self.layar_info.clear();
+            self.layar_info
+                .extend(self.karakter.animasi(nama).iter().map(|f| Frame {
+                    piksel: f.piksel.clone(),
+                    durasi: f.durasi,
+                }));
+            self.gambar_hitungan();
+            LAMA_MENGHITUNG
+        } else {
+            self.lama_utuh(nama, 2_000)
+        };
+        self.ganti(Keadaan::Mengganggu(nama), lama);
         self.kenyal.laju = -2.5;
     }
 

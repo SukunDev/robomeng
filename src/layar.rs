@@ -91,7 +91,7 @@ use crate::{
     pc,
     pet::{Arah, Laporan, Pet, Tembus},
     sprite::{Letak, SudutBulat, Tirai, lukis, tembuskan},
-    waktu::{self, Waktu},
+    waktu::Waktu,
 };
 
 /// Seberapa sering posisi kursor ditanyakan selagi pet bisa melirik.
@@ -491,8 +491,9 @@ fn pantau_waktu(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     handle.insert_source(Timer::immediate(), |_, _, layar| {
         layar.maju();
         layar.segarkan_kursor();
-        layar.pet.atur_waktu(Waktu::sekarang());
-        TimeoutAction::ToDuration(waktu::JEDA_PERIKSA)
+        let w = Waktu::sekarang();
+        layar.pet.atur_waktu(w);
+        TimeoutAction::ToDuration(w.jeda())
     })?;
     Ok(())
 }

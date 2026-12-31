@@ -3,7 +3,7 @@
 
 use std::f64::consts::TAU;
 
-use super::{Keadaan, Laporan, Pet};
+use super::{Keadaan, Laporan, Pet, lapor::MULAI_MENGHITUNG};
 use crate::{
     aplikasi::Kegiatan,
     pc::{Angka, Kondisi},
@@ -217,7 +217,22 @@ impl Pet {
         self.atur_suasana(Suasana::Larut, w.larut);
         self.atur_suasana(Suasana::Pesta, w.pesta);
         if w.tahun_baru && !lalu.tahun_baru {
-            self.kabari(Laporan::TahunBaru);
+            self.batal_lapor(Laporan::HitungMundur);
+            if self.menghitung_mundur() {
+                self.melapor = Some(Laporan::TahunBaru);
+                self.sisa_main = Laporan::TahunBaru.babak();
+                self.ganggu_lagi();
+            } else {
+                self.kabari(Laporan::TahunBaru);
+            }
+        }
+        if w.hitung_mundur != lalu.hitung_mundur {
+            if w.hitung_mundur == Some(MULAI_MENGHITUNG) {
+                self.kabari(Laporan::HitungMundur);
+            }
+            if self.menghitung_mundur() {
+                self.gambar_hitungan();
+            }
         }
         // Sekali tiap jam, dan hanya bila pengguna masih di depan PC.
         if !w.larut {

@@ -17,6 +17,7 @@ enum Info {
     Baterai(f64),
     Cpu(f64),
     Ram(f64),
+    HitungMundur(i8),
 }
 
 impl Info {
@@ -27,12 +28,13 @@ impl Info {
             Self::Baterai(n) => persen('B', n),
             Self::Cpu(n) => persen('C', n),
             Self::Ram(n) => persen('R', n),
+            Self::HitungMundur(n) => n.to_string(),
         }
     }
 
     fn batang(self) -> Option<f64> {
         match self {
-            Self::Jam => None,
+            Self::Jam | Self::HitungMundur(_) => None,
             Self::Baterai(n) | Self::Cpu(n) | Self::Ram(n) => Some(n.clamp(0.0, 1.0)),
         }
     }
@@ -89,6 +91,15 @@ impl Pet {
         self.rencana = None;
         self.ganti(Keadaan::Info(nama), self.lama_utuh(nama, 2_400));
         self.kenyal.laju -= 1.8;
+    }
+
+    /// Perbarui angka di muka selama menghitung mundur.
+    pub(super) fn gambar_hitungan(&mut self) {
+        if let (Keadaan::Mengganggu(nama), Some(n)) =
+            (self.keadaan, self.waktu_setempat.hitung_mundur)
+        {
+            self.layar_info = self.gambar_info(nama, Info::HitungMundur(n), (0, 0));
+        }
     }
 
     fn gambar_info(&self, nama: &str, info: Info, waktu: (i8, i8)) -> Vec<Frame> {

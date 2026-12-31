@@ -1,12 +1,14 @@
 //! Kabar yang perlu diketahui pengguna. Pet langsung berpindah ke depan jendela di dekat kursor,
 //! menyampaikannya, lalu pulang.
 
-use super::{Keadaan, Pet, bermain::MUNCUL_DI_BAR, bermain::Rencana};
+use super::{Keadaan, Pet, bermain::MUNCUL_DI_BAR, bermain::Rencana, info::SAAT_INFO};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Laporan {
     BateraiLemah,
     Larut,
+    /// Detik-detik terakhir tahun ini, disambung `TahunBaru`.
+    HitungMundur,
     TahunBaru,
     /// Pengingat yang diminta pengguna sudah waktunya.
     Pengingat,
@@ -19,9 +21,10 @@ pub enum Laporan {
 
 impl Laporan {
     #[cfg(test)]
-    pub(super) const SEMUA: [Self; 7] = [
+    pub(super) const SEMUA: [Self; 8] = [
         Self::BateraiLemah,
         Self::Larut,
+        Self::HitungMundur,
         Self::TahunBaru,
         Self::Pengingat,
         Self::Sambutan,
@@ -33,6 +36,7 @@ impl Laporan {
         match self {
             Self::BateraiLemah => &["lemas-lapor", "lemas-baterai", "lemas-oleng"],
             Self::Larut => &["malam-jam", "malam-bantal", "malam-selimut"],
+            Self::HitungMundur => SAAT_INFO,
             Self::TahunBaru => &["pesta-api", "pesta-terompet", "pesta-topi"],
             Self::Pengingat => &["ingat-weker", "ingat-lonceng", "ingat-papan"],
             Self::Sambutan => &["sambut-lambai", "sambut-hati", "sambut-spanduk"],
@@ -44,7 +48,7 @@ impl Laporan {
     /// Banyaknya babak setelah yang pertama.
     pub(super) fn babak(self) -> u32 {
         match self {
-            Self::Sukses | Self::Gagal | Self::Sambutan => 0,
+            Self::Sukses | Self::Gagal | Self::Sambutan | Self::HitungMundur => 0,
             Self::BateraiLemah | Self::Larut => 1,
             Self::Pengingat => 2,
             Self::TahunBaru => 4,
@@ -55,7 +59,15 @@ impl Laporan {
 /// Tanda bahwa permintaan pengingat sudah diterima.
 pub(super) const SAAT_MENCATAT: &[&str] = &["catat-tulis", "catat-hormat", "catat-putar"];
 
+/// Sisa detik saat pet dipanggil; muncul di depan jendela butuh sekitar 3 detik.
+pub(super) const MULAI_MENGHITUNG: i8 = 14;
+
 impl Pet {
+    pub(super) fn menghitung_mundur(&self) -> bool {
+        matches!(self.keadaan, Keadaan::Mengganggu(_))
+            && self.melapor == Some(Laporan::HitungMundur)
+    }
+
     pub fn mencatat(&mut self) {
         self.bereaksi_santai(SAAT_MENCATAT);
     }
@@ -178,6 +190,33 @@ mod tests {
             }
             assert_eq!(tampil, disambut, "{menit} menit");
         }
+    }
+
+    #[test]
+    fn menghitung_mundur_lalu_disambung_kembang_api() {
+        let mut p = pet();
+        let mut layar = Vec::new();
+        for detik in (0..=MULAI_MENGHITUNG).rev() {
+            p.atur_waktu(crate::waktu::Waktu {
+                hitung_mundur: (detik > 0).then_some(detik),
+                tahun_baru: detik == 0,
+                ..Default::default()
+            });
+            if detik == 0 {
+                break;
+            }
+            for _ in 0..125 {
+                p.maju(POTONGAN);
+            }
+            if p.menghitung_mundur() {
+                layar.push(p.gambar().0.piksel.clone());
+            }
+        }
+        assert!(layar.len() >= 10, "sudah tampil di sepuluh detik terakhir");
+        assert!(layar.windows(2).all(|l| l[0] != l[1]), "angkanya berganti");
+        let pesta = Laporan::TahunBaru.animasi();
+        assert!(matches!(p.keadaan, Keadaan::Mengganggu(n) if pesta.contains(&n)));
+        assert!(p.di_depan() && p.laporan.is_empty());
     }
 
     #[test]

@@ -93,7 +93,7 @@ Yang dibaca hanya nama aplikasi yang aktif. Daftarnya ada di `src/aplikasi.rs`.
 ## Waktu
 
 - **Pukul 23.00 sampai 05.00**: pet berselimut dan mengantuk. Sekali tiap jam ia muncul di depan jendela, mengingatkan Anda untuk tidur.
-- **31 Desember mulai pukul 18.00, dan 1 Januari**: pet memakai topi pesta. Tepat tengah malam ia muncul dengan kembang api.
+- **31 Desember mulai pukul 18.00, dan 1 Januari**: pet memakai topi pesta. Menjelang tengah malam ia muncul dan mukanya menghitung mundur, lalu ada kembang api.
 
 ## Pengaturan
 
