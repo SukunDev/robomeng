@@ -16,17 +16,23 @@ use std::{
     io::{ErrorKind, Read},
     os::unix::net::UnixStream,
     path::PathBuf,
-    time::{Duration, Instant},
+    thread,
+    time::{Duration, Instant, SystemTime},
 };
 
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region},
+    data_device_manager::{
+        DataDeviceManagerState,
+        data_device::{DataDevice, DataDeviceHandler},
+        data_offer::{DataOfferHandler, DragOffer},
+    },
     delegate_dispatch2, delegate_registry,
     dispatch2::Dispatch2,
     output::{OutputHandler, OutputState},
     reexports::{
         calloop::{
-            EventLoop, Interest, LoopHandle, Mode, PostAction,
+            EventLoop, Interest, LoopHandle, Mode, PostAction, channel,
             generic::Generic,
             timer::{TimeoutAction, Timer},
         },
@@ -34,7 +40,10 @@ use smithay_client_toolkit::{
         client::{
             Connection, QueueHandle,
             globals::registry_queue_init,
-            protocol::{wl_output, wl_pointer, wl_seat, wl_shm, wl_subsurface, wl_surface},
+            protocol::{
+                wl_data_device::WlDataDevice, wl_data_device_manager::DndAction, wl_output,
+                wl_pointer, wl_seat, wl_shm, wl_subsurface, wl_surface,
+            },
         },
         protocols::{
             ext::idle_notify::v1::client::{
@@ -57,7 +66,7 @@ use smithay_client_toolkit::{
     seat::{
         Capability, SeatHandler, SeatState,
         pointer::{
-            BTN_LEFT, PointerEvent, PointerEventKind, PointerHandler,
+            BTN_LEFT, BTN_RIGHT, PointerEvent, PointerEventKind, PointerHandler,
             cursor_shape::CursorShapeManager,
         },
     },
@@ -73,20 +82,31 @@ use smithay_client_toolkit::{
 };
 
 use crate::{
+    aplikasi::{self, Kegiatan},
     dunia::{Dunia, Jendela},
     hyprland,
-    pet::{Arah, Pet, Tembus},
+    kendali::{self, Penerima, Perintah},
+    musik,
+    opsi::{self, Fitur, Opsi},
+    pc,
+    pet::{Arah, Laporan, Pet, Tembus},
     sprite::{Letak, SudutBulat, Tirai, lukis, tembuskan},
+    waktu::Waktu,
 };
 
 /// Seberapa sering posisi kursor ditanyakan selagi pet bisa melirik.
 const JEDA_KURSOR: Duration = Duration::from_millis(200);
 /// Seberapa sering dunia pet diperiksa bila ada yang berubah.
 const JEDA_DUNIA: Duration = Duration::from_millis(150);
+const JEDA_PENGINGAT: Duration = Duration::from_secs(1);
 /// Tepi yang terpakai lebih dari ini (piksel layar) dianggap bar.
 const TEBAL_BAR: i32 = 8;
 /// Pet berhenti melirik bila kursor diam selama ini.
 const KURSOR_DIAM: Duration = Duration::from_secs(2);
+/// Tipe data yang dikirim pengelola file saat menyeret file.
+const TIPE_FILE: &str = "text/uri-list";
+/// Jarak gulir panel sentuh yang setara dengan satu putaran roda.
+const JARAK_GULIR: f64 = 15.0;
 /// Kursor harus bergeser sejauh ini (piksel layar) supaya tekanan dianggap seretan, bukan klik.
 const JARAK_SERET: f64 = 6.0;
 /// Ditahan selama ini juga mengangkat pet, walau kursornya tidak bergeser.
@@ -155,6 +175,9 @@ struct Layar {
     seat: SeatState,
     bentuk_kursor: Option<CursorShapeManager>,
     penunjuk: Option<Penunjuk>,
+    /// Untuk file yang diseret ke pet; tidak ada bila compositor tidak mendukungnya.
+    pengelola_seret: Option<DataDeviceManagerState>,
+    penerima_seret: Option<DataDevice>,
     /// Posisi kursor terakhir di atas pet.
     sentuhan: Option<(f64, f64)>,
     tekanan: Option<Tekanan>,
@@ -177,6 +200,13 @@ struct Layar {
     gambar_pet: wl_surface::WlSurface,
     letak_pet: wl_subsurface::WlSubsurface,
     pet: Pet,
+    /// Kapan saja pengguna minta diingatkan. Memakai jam dinding, supaya tetap benar setelah
+    /// laptop tidur.
+    pengingat: Vec<SystemTime>,
+    pergi_sejak: Option<SystemTime>,
+    jeda_tidur: Duration,
+    /// Lama PC menyala saat terakhir diperiksa, untuk mengetahui bahwa laptop baru bangun.
+    menyala: Option<Duration>,
     skala: u32,
     /// Ukuran permukaan utama; nol sampai compositor memberitahukannya.
     ukuran: (u32, u32),
@@ -193,8 +223,7 @@ struct Layar {
     selesai: bool,
 }
 
-/// `jeda_tidur`: lama pengguna tidak menyentuh PC sampai pet tidur; nol berarti tidak pernah.
-pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dyn Error>> {
+pub fn jalankan(pet: Pet, skala: u32, opsi: &Opsi) -> Result<(), Box<dyn Error>> {
     let koneksi = Connection::connect_to_env()?;
     let (global, antrean) = registry_queue_init(&koneksi)?;
     let qh = antrean.handle();
@@ -236,6 +265,8 @@ pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dy
         seat: SeatState::new(&global, &qh),
         bentuk_kursor: CursorShapeManager::bind(&global, &qh).ok(),
         penunjuk: None,
+        pengelola_seret: DataDeviceManagerState::bind(&global, &qh).ok(),
+        penerima_seret: None,
         sentuhan: None,
         tekanan: None,
         penutup: Vec::new(),
@@ -252,6 +283,10 @@ pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dy
         gambar_pet,
         letak_pet,
         pet,
+        pengingat: Vec::new(),
+        pergi_sejak: None,
+        jeda_tidur: opsi.tidur,
+        menyala: pc::lama_menyala(),
         skala,
         ukuran: (0, 0),
         tampilan: None,
@@ -265,16 +300,29 @@ pub fn jalankan(pet: Pet, skala: u32, jeda_tidur: Duration) -> Result<(), Box<dy
     };
 
     // Pemberitahuan idle berlaku selama objeknya hidup, jadi disimpan sampai program selesai.
-    let _idle = (!jeda_tidur.is_zero())
+    let _idle = (!opsi.tidur.is_zero())
         .then(|| {
             let pemberi: ExtIdleNotifierV1 = global.bind(&qh, 1..=2, TanpaKejadian).ok()?;
-            let ms = jeda_tidur.as_millis().try_into().unwrap_or(u32::MAX);
+            let ms = opsi.tidur.as_millis().try_into().unwrap_or(u32::MAX);
             let seat = layar.seat.seats().next()?;
             Some(pemberi.get_idle_notification(ms, &seat, &qh, DataIdle))
         })
         .flatten();
     pantau_kursor(&event_loop.handle())?;
     pantau_jendela(&event_loop.handle())?;
+    pantau_pengingat(&event_loop.handle())?;
+    for (fitur, pantau) in [
+        (Fitur::Pc, pantau_pc as fn(&LoopHandle<Layar>) -> _),
+        (Fitur::Musik, pantau_musik),
+        (Fitur::Kerja, pantau_aplikasi),
+        (Fitur::Waktu, pantau_waktu),
+    ] {
+        if opsi.aktif(fitur) {
+            pantau(&event_loop.handle())?;
+        }
+    }
+    // Soketnya dihapus saat program selesai.
+    let _penerima = terima_perintah(&event_loop.handle())?;
 
     while !layar.selesai {
         event_loop.dispatch(layar.tunggu(), &mut layar)?;
@@ -307,8 +355,19 @@ fn pantau_kursor(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     };
     let (mut posisi, mut bergerak) = (None, None::<Instant>);
     handle.insert_source(Timer::from_duration(JEDA_KURSOR), move |_, _, layar| {
-        if layar.pet.bisa_melirik() {
+        if layar.pet.mengganggu() {
+            if let Some((x, naik)) = hyprland::kursor(&socket).and_then(|p| layar.kursor_pet(p)) {
+                layar.maju();
+                layar.pet.kursor_mendekat(x, naik);
+            }
+        } else if layar.pet.mengejar() {
+            layar.maju();
+            layar.segarkan_kursor();
+        } else if layar.pet.bisa_melirik() {
             let baru = hyprland::kursor(&socket);
+            if let Some((x, naik)) = baru.and_then(|p| layar.kursor_pet(p)) {
+                layar.pet.catat_kursor(x, naik);
+            }
             if posisi.is_some() && baru != posisi {
                 bergerak = Some(Instant::now());
             }
@@ -352,7 +411,7 @@ fn pantau_jendela(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
         })?;
     }
     handle.insert_source(Timer::from_duration(JEDA_DUNIA), move |_, _, layar| {
-        if (layar.dunia_usang || layar.pet.bertumpu())
+        if (layar.dunia_usang || layar.pet.bertumpu() || layar.pet.bisa_mendarat())
             && let Some(dunia) = layar.lihat_dunia(&socket)
         {
             layar.dunia_usang = false;
@@ -370,6 +429,149 @@ fn pantau_jendela(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Periksa CPU, RAM, dan baterai secara berkala.
+fn pantau_pc(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    let mut pemantau = pc::Pemantau::baru();
+    handle.insert_source(Timer::immediate(), move |_, _, layar| {
+        let kondisi = pemantau.periksa();
+        layar.maju();
+        layar.pet.catat_angka(pemantau.angka);
+        layar.pet.perbarui_kondisi(kondisi);
+        if let Some(lebih_terang) = pemantau.kecerahan_berubah() {
+            layar.pet.kecerahan_berubah(lebih_terang);
+        }
+        TimeoutAction::ToDuration(pc::JEDA_PERIKSA)
+    })?;
+    Ok(())
+}
+
+/// Lihat aplikasi apa yang sedang dipakai, supaya pet bisa ikut-ikutan.
+fn pantau_aplikasi(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    let Some(socket) = hyprland::socket() else {
+        return Ok(());
+    };
+    let mut pemantau = aplikasi::Pemantau::default();
+    handle.insert_source(Timer::immediate(), move |_, _, layar| {
+        let aktif = hyprland::aplikasi_aktif(&socket);
+        let kegiatan = pemantau.olah(aktif.as_deref().and_then(Kegiatan::dari_aplikasi));
+        layar.maju();
+        layar.pet.atur_kegiatan(kegiatan);
+        TimeoutAction::ToDuration(aplikasi::JEDA_PERIKSA)
+    })?;
+    Ok(())
+}
+
+fn pantau_pengingat(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    handle.insert_source(Timer::from_duration(JEDA_PENGINGAT), |_, _, layar| {
+        let sekarang = SystemTime::now();
+        // Laptop yang ditidurkan sebelum sempat dianggap ditinggal.
+        let menyala = pc::lama_menyala();
+        let lalu = std::mem::replace(&mut layar.menyala, menyala);
+        let lompat = match (menyala, lalu) {
+            (Some(kini), Some(lalu)) => kini.saturating_sub(lalu),
+            _ => Duration::ZERO,
+        };
+        if lompat > JEDA_PENGINGAT * 60 && layar.pergi_sejak.is_none() {
+            layar.maju();
+            layar.pet.pengguna_kembali(lompat);
+        }
+        let semula = layar.pengingat.len();
+        layar.pengingat.retain(|t| *t > sekarang);
+        if layar.pengingat.len() < semula {
+            layar.maju();
+            layar.segarkan_kursor();
+            layar.pet.kabari(Laporan::Pengingat);
+        }
+        TimeoutAction::ToDuration(JEDA_PENGINGAT)
+    })?;
+    Ok(())
+}
+
+fn pantau_waktu(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    handle.insert_source(Timer::immediate(), |_, _, layar| {
+        layar.maju();
+        layar.segarkan_kursor();
+        let w = Waktu::sekarang();
+        layar.pet.atur_waktu(w);
+        TimeoutAction::ToDuration(w.jeda())
+    })?;
+    Ok(())
+}
+
+/// Tanyakan dari utas lain apakah ada musik, karena pemutarnya bisa lambat menjawab.
+fn pantau_musik(handle: &LoopHandle<Layar>) -> Result<(), Box<dyn Error>> {
+    let (kirim, terima) = channel::channel();
+    handle.insert_source(terima, |kabar, _, layar| {
+        if let channel::Event::Msg(main) = kabar {
+            layar.maju();
+            layar.pet.atur_musik(main);
+        }
+    })?;
+    thread::Builder::new()
+        .name("musik".into())
+        .stack_size(128 * 1024)
+        .spawn(move || {
+            let (mut pemantau, mut lalu) = (musik::Pemantau::default(), false);
+            loop {
+                let main = pemantau.periksa();
+                if main != lalu && kirim.send(main).is_err() {
+                    return;
+                }
+                lalu = main;
+                thread::sleep(musik::JEDA_PERIKSA);
+            }
+        })?;
+    Ok(())
+}
+
+/// Baca satu perintah tanpa menahan gerakan pet, lalu jalankan.
+fn layani_pengirim<'l>(
+    handle: &LoopHandle<'l, Layar>,
+    aliran: UnixStream,
+) -> Result<(), Box<dyn Error + 'l>> {
+    aliran.set_nonblocking(true)?;
+    let mut masukan = kendali::Masukan::default();
+    let sumber = Generic::new(aliran, Interest::READ, Mode::Level);
+    let tanda = handle.insert_source(sumber, move |_, aliran, layar| {
+        let Some(perintah) = masukan.baca(&**aliran) else {
+            return Ok(PostAction::Continue);
+        };
+        if let Some(p) = perintah {
+            layar.perintah(p);
+        }
+        Ok(PostAction::Remove)
+    })?;
+    let pengatur = handle.clone();
+    handle.insert_source(
+        Timer::from_duration(kendali::BATAS_TUNGGU),
+        move |_, _, _| {
+            pengatur.remove(tanda);
+            TimeoutAction::Drop
+        },
+    )?;
+    Ok(())
+}
+
+/// Jalankan perintah yang dikirim lewat `--kirim`.
+fn terima_perintah<'l>(
+    handle: &LoopHandle<'l, Layar>,
+) -> Result<Option<Penerima>, Box<dyn Error + 'l>> {
+    let Some(penerima) = Penerima::buka() else {
+        eprintln!("robomeng: pet ini tidak menerima perintah; mungkin sudah ada pet lain");
+        return Ok(None);
+    };
+    let sumber = Generic::new(penerima.soket.try_clone()?, Interest::READ, Mode::Level);
+    let pengatur = handle.clone();
+    handle.insert_source(sumber, move |_, soket, _| {
+        if let Ok((aliran, _)) = soket.accept() {
+            // Satu pengirim yang gagal tidak boleh menghentikan pet.
+            let _ = layani_pengirim(&pengatur, aliran);
+        }
+        Ok(PostAction::Continue)
+    })?;
+    Ok(Some(penerima))
+}
+
 /// Ukuran kanvas pet di layar, termasuk pinggirnya.
 fn ukuran_kanvas(pet: &Pet, skala: u32) -> (i32, i32) {
     let (k, skala) = (pet.karakter(), skala as i32);
@@ -379,6 +581,49 @@ fn ukuran_kanvas(pet: &Pet, skala: u32) -> (i32, i32) {
 }
 
 impl Layar {
+    fn perintah(&mut self, perintah: Perintah) {
+        self.maju();
+        self.segarkan_kursor();
+        let pet = &mut self.pet;
+        match perintah {
+            Perintah::Ganti if pet.tersembunyi() => pet.munculkan(),
+            Perintah::Sembunyi | Perintah::Ganti => pet.sembunyikan(),
+            Perintah::Tampil => pet.munculkan(),
+            Perintah::Coba(apa) => pet.coba(apa),
+            Perintah::Kabar(l) => pet.kabari(l),
+            Perintah::Warna(w) => {
+                pet.ganti_warna(w);
+                opsi::ingat("warna", w.nama());
+            }
+            Perintah::Aksesori(a) => {
+                pet.ganti_aksesori(a);
+                opsi::ingat("aksesori", a.nama());
+            }
+            Perintah::Ingatkan(lama) => {
+                self.pengingat.push(SystemTime::now() + lama);
+                pet.mencatat();
+            }
+            Perintah::BatalIngatkan => {
+                self.pengingat.clear();
+                pet.batal_lapor(Laporan::Pengingat);
+            }
+            Perintah::Info => self.tunjukkan_info(),
+        }
+    }
+
+    fn tunjukkan_info(&mut self) {
+        let w = Waktu::sekarang();
+        self.pet.tunjukkan_info(w.jam, w.menit);
+    }
+
+    /// Letak kursor hanya dipantau saat pet diam, jadi bisa usang saat ada yang perlu dikabarkan.
+    fn segarkan_kursor(&mut self) {
+        let kursor = hyprland::socket().and_then(|s| hyprland::kursor(&s));
+        if let Some((x, naik)) = kursor.and_then(|k| self.kursor_pet(k)) {
+            self.pet.catat_kursor(x, naik);
+        }
+    }
+
     /// Berapa lama boleh menunggu sebelum memeriksa pet lagi.
     fn tunggu(&self) -> Duration {
         if self.menunggu_layar {
@@ -487,6 +732,17 @@ impl Layar {
             (j.0, j.1) = (j.0 - kiri, j.1 - atas);
         }
         Some(jendela)
+    }
+
+    /// Letak kursor (koordinat global) dari kiri permukaan dan dari lantai, dalam piksel sprite.
+    /// `None` bila kursor di luar permukaan, misalnya di monitor lain.
+    fn kursor_pet(&self, kursor: (i32, i32)) -> Option<(f64, f64)> {
+        let (kiri, atas) = self.asal()?;
+        let (x, y) = (kursor.0 - kiri, kursor.1 - atas);
+        let (lebar, tinggi) = (self.ukuran.0 as i32, self.ukuran.1 as i32);
+        let di_sini = (0..lebar).contains(&x) && (0..tinggi).contains(&y);
+        let ke_sprite = |v: i32| f64::from(v) / f64::from(self.skala);
+        di_sini.then(|| (ke_sprite(x), ke_sprite(tinggi - y)))
     }
 
     /// Arah kursor (koordinat global) dilihat dari pet.
@@ -838,6 +1094,8 @@ impl SeatHandler for Layar {
             return;
         }
         if let Ok(pointer) = self.seat.get_pointer(qh, &seat) {
+            let pengelola = self.pengelola_seret.as_ref();
+            self.penerima_seret = pengelola.map(|p| p.get_data_device(qh, &seat));
             let bentuk = self.bentuk_kursor.as_ref();
             let bentuk = bentuk.map(|b| b.get_shape_device(&pointer, qh));
             self.penunjuk = Some(Penunjuk {
@@ -904,9 +1162,87 @@ impl PointerHandler for Layar {
                 PointerEventKind::Release {
                     button: BTN_LEFT, ..
                 } => self.lepaskan(true),
+                PointerEventKind::Press {
+                    button: BTN_RIGHT, ..
+                } if self.tekanan.is_none() => self.tunjukkan_info(),
+                PointerEventKind::Axis { vertical: v, .. } => {
+                    // Panel sentuh tidak mengirim hitungan roda, hanya jaraknya.
+                    let putaran = match (v.value120, v.discrete) {
+                        (0, 0) => v.absolute / JARAK_GULIR,
+                        (0, n) => f64::from(n),
+                        (n, _) => f64::from(n) / 120.0,
+                    };
+                    if putaran != 0.0 {
+                        self.pet.digulir(putaran);
+                    }
+                }
                 _ => {}
             }
         }
+    }
+}
+
+impl Layar {
+    fn seretan(&self) -> Option<DragOffer> {
+        self.penerima_seret.as_ref()?.data().drag_offer()
+    }
+}
+
+/// Seretan dari aplikasi lain. Isinya tidak pernah diminta; cukup diketahui bahwa itu file.
+impl DataDeviceHandler for Layar {
+    fn enter(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlDataDevice,
+        _: f64,
+        _: f64,
+        _: &wl_surface::WlSurface,
+    ) {
+        let Some(s) = self.seretan() else {
+            return;
+        };
+        if s.with_mime_types(|m| m.iter().any(|m| m == TIPE_FILE)) {
+            s.accept_mime_type(s.serial, Some(TIPE_FILE.into()));
+            s.set_actions(DndAction::Copy, DndAction::Copy);
+            self.maju();
+            self.pet.file_datang();
+        } else {
+            s.accept_mime_type(s.serial, None);
+        }
+    }
+    fn leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {
+        self.maju();
+        self.pet.file_pergi();
+    }
+    fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice, _: f64, _: f64) {}
+    fn selection(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {}
+    fn drop_performed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {
+        if let Some(s) = self.seretan() {
+            // Tanpa `finish`, pengirimnya menganggap seretan batal, jadi filenya pasti utuh.
+            s.destroy();
+        }
+        self.maju();
+        self.pet.file_dilepas();
+    }
+}
+
+impl DataOfferHandler for Layar {
+    fn source_actions(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &mut DragOffer,
+        _: DndAction,
+    ) {
+    }
+    fn selected_action(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &mut DragOffer,
+        _: DndAction,
+    ) {
     }
 }
 
@@ -948,8 +1284,16 @@ impl Dispatch2<ExtIdleNotificationV1, Layar> for DataIdle {
     ) {
         layar.maju();
         match kejadian {
-            ext_idle_notification_v1::Event::Idled => layar.pet.pengguna_pergi(),
-            ext_idle_notification_v1::Event::Resumed => layar.pet.pengguna_kembali(),
+            ext_idle_notification_v1::Event::Idled => {
+                // Kabarnya baru datang setelah PC tidak disentuh selama ini.
+                layar.pergi_sejak = SystemTime::now().checked_sub(layar.jeda_tidur);
+                layar.pet.pengguna_pergi();
+            }
+            ext_idle_notification_v1::Event::Resumed => {
+                // Jam dinding, supaya waktu laptop tidur ikut dihitung.
+                let lama = layar.pergi_sejak.take().and_then(|t| t.elapsed().ok());
+                layar.pet.pengguna_kembali(lama.unwrap_or_default());
+            }
             _ => {}
         }
     }
