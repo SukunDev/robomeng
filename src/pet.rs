@@ -87,7 +87,7 @@ const KEGIATAN_SANTAI: &[&str] = &[
     "santai-layang",
     "santai-harta",
 ];
-// Tiap interaksi punya beberapa animasi yang dipilih acak; lihat aturan di CLAUDE.md.
+// Tiap interaksi punya paling sedikit tiga animasi, yang dipilih acak lewat `Pet::pilih`.
 const SAAT_DIKLIK: &[&str] = &["senang", "tertawa", "kedip-mata"];
 const SAAT_DISENTUH: &[&str] = &["lirik-atas", "kaget", "senang"];
 const SAAT_KESAL: &[&str] = &["kesal", "kesal-hentak", "kesal-buang-muka"];
@@ -1952,7 +1952,7 @@ mod tests {
         assert!(!p.bergerak());
     }
 
-    /// Aturan di CLAUDE.md: tiap interaksi punya paling sedikit tiga animasi.
+    /// Tiap interaksi punya paling sedikit tiga animasi.
     #[test]
     fn tiap_interaksi_punya_banyak_animasi() {
         let p = pet(0);
